@@ -41,6 +41,7 @@
   if (!SPEEDS[speed]) speed = 1;
   let index = 0, level, game, history = [], flying = {}, slide = [], grains = [], pops = [], fills = {}, ended = false;
   let night = store.get('night', false), lite = false, slow = 0, heat = [], bounce = [], rings = [], rockets = [];
+  let timed = store.get('timed', false), stars = store.get('stars', []), timing = null; // timing: { limit, left } in 60ths of a second, or null
   let sparks = [], floats = [], intro = 1, finale = 0, clock = 0, run = 0, lastFill = -999, shake = [];
 
   const tint = (rgb, k) => rgb.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
@@ -79,9 +80,39 @@
     sand.width = sand.height = game.size; image = sandCtx.createImageData(game.size, game.size); poured = new Uint8Array(game.grid.length);
     store.set('game', null);
     history = []; reset(); store.set('last', i);
-    $('title').innerHTML = ''; $('title').append(level.name);
-    const small = document.createElement('small'); small.textContent = `Picture ${i + 1} of ${L.defs.length}`; $('title').append(small);
+    newClock();
     makeTaps(); refresh(); fit(); intro = calm.matches ? 1 : 0; explain();
+  }
+  // Pictures open one at a time. Any already cleared, and the one being played, stay open.
+  const next = () => L.path.find(i => !done.includes(i)); // the first one not cleared yet, or undefined
+  const open = i => done.includes(i) || i === next() || i === index;
+
+  // The optional clock counts the game's own steps, so belt speed makes no difference. It waits for the first bucket,
+  // stops whenever a message is open, and Undo doesn't turn it back.
+  function newClock() { const n = L.limit(index) * 60; timing = timed ? { limit: n, left: n } : null; showTitle(); }
+  const minutes = t => { const s = Math.ceil(t / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function showTitle() {
+    const small = document.createElement('small'), at = L.path.indexOf(index) + 1;
+    small.textContent = timing ? `${at} of ${L.path.length} · ` : `Picture ${at} of ${L.path.length}`;
+    if (timing) { const t = document.createElement('b'); t.id = 'clock'; t.textContent = minutes(timing.left); small.append(t); }
+    $('title').replaceChildren(level.name, small); $('title').classList.toggle('timed', !!timing); $('title').classList.toggle('late', !!timing && timing.left <= 1800);
+  }
+  function countDown() {
+    if (!timing || !history.length && timing.left === timing.limit || game.status !== 'playing') return;
+    timing.left--;
+    if (timing.left % 60 === 0) { $('clock').textContent = minutes(timing.left); $('title').classList.toggle('late', timing.left <= 1800); }
+    if (timing.left === 1800) say('Thirty seconds left.');
+    if (timing.left > 0) return;
+    timing = null; showTitle();
+    ask('Time’s up', 'No harm done. You can carry on without the clock, or start again for another try at the gold star.', 'Carry on', () => {}, 'Start again', () => start(index));
+  }
+  function ask(title, words, main, onMain, other, onOther, won = false) {
+    $('end').classList.toggle('won', won);
+    $('endTitle').textContent = title; $('endText').textContent = words;
+    $('endMain').textContent = main; $('endOther').textContent = other;
+    $('endMain').onclick = () => { $('end').close(); onMain(); };
+    $('endOther').onclick = () => { $('end').close(); onOther(); };
+    $('end').showModal();
   }
   function reset() { flying = {}; slide = game.columns.map(() => 0); grains = []; pops = []; heat = []; bounce = []; rings = []; rockets = []; sparks = []; floats = []; shake = []; ended = false; intro = 1; finale = 0; run = 0; lastFill = -999; Sound.sand(0); }
   function tap(col) {
@@ -327,7 +358,7 @@
   }
   function tick() { // one step of the game itself; how many of these happen a second depends on the speed button
     const shut = game.columns.map(q => q.length && E.locked(game, q[0]));
-    E.step(game);
+    E.step(game); countDown();
     game.slots.forEach((b, i) => { if (b && b.hop === 1) bounce[i] = 1; });
     for (const t of game.taken) heat[t.slot] = 1;
     for (const t of game.taken) if (game.fine === 1 || (t.x + game.tick) % 2) grains.push({ x: PX + t.x / game.fine, y: PY + SIDE, v: between(0.2, 0.6), to: beltPoint(E.slotPos(game, t.slot))[0], c: css(SHADES[E.colourOf(t.grain)][0][(t.grain >> 4) & 7]) });
@@ -371,7 +402,7 @@
     if (full) full--;
     if (game.status === 'playing' || ended || pops.length) return;
     if (game.status === 'won') { // the picture pours back in, with fireworks
-      if (!finale) { Sound.win(); if (calm.matches) finale = FINALE; }
+      if (!finale) { reward(); Sound.win(); if (calm.matches) finale = FINALE; }
       if (finale < FINALE) {
         finale++;
         if (finale > 50 && finale < FINALE - 50 && finale % (night ? 30 : 14) === 0) rockets.push({ x: between(PX + 6, PX + SIDE - 6), y: TOP + 10, v: between(1.5, 1.9), top: between(PY + 8, PY + 48), c: css(tint(COLOURS[Math.floor(between(1, 12))].rgb, 1.25)) });
@@ -380,39 +411,53 @@
     } else Sound.stuck();
     finish();
   }
+  let opened, starred; // what the last win brought
+  function reward() { // saved straight away, in case the game is closed during the fireworks
+    store.set('game', null); const was = next(); opened = undefined;
+    if (!done.includes(index)) { done.push(index); store.set('done', done); }
+    if (next() !== was) opened = next();
+    starred = !!timing;
+    if (starred && !stars.includes(index)) { stars.push(index); store.set('stars', stars); }
+  }
   function finish() {
     ended = true;
-    const won = game.status === 'won', last = index === L.defs.length - 1;
-    if (won) store.set('game', null);
-    if (won && !done.includes(index)) { done.push(index); store.set('done', done); }
-    $('end').classList.toggle('won', won);
-    $('endTitle').textContent = won ? 'Picture cleared!' : 'The belt is stuck';
-    $('endText').textContent = won ? (last ? 'That was the last picture. You can play any of them again.' : `You cleared every grain of ${level.name}.`)
-      : 'None of the buckets on the belt can reach their colour, and you can\'t send another. Undo takes back your last bucket; press it again to go back further.';
-    $('endMain').textContent = won ? (last ? 'Choose a picture' : 'Next picture') : 'Undo';
-    $('endOther').textContent = won ? 'Play again' : 'Restart';
-    $('endMain').onclick = () => { $('end').close(); if (!won) undo(); else if (last) showLevels(); else start(index + 1); };
-    $('endOther').onclick = () => { $('end').close(); start(index); };
-    $('end').showModal();
+    if (game.status !== 'won') return ask('The belt is stuck', 'None of the buckets on the belt can reach their colour, and you can\'t send another. Undo takes back your last bucket; press it again to go back further.', 'Undo', undo, 'Restart', () => start(index));
+    const to = next(), words = [`You cleared every grain of ${level.name}.`];
+    if (starred) words.push(`You beat the clock with ${minutes(timing ? timing.left : 0)} to spare and earned a gold star!`);
+    if (opened !== undefined) words.push(`${L.defs[opened].name} is now unlocked.`);
+    if (to === undefined) words.push('You have cleared every picture. You can play any of them again.');
+    ask('Picture cleared!', words.join(' '), to === undefined ? 'Choose a picture' : 'Next picture', () => (to === undefined ? showLevels() : start(to)), 'Play again', () => start(index), true);
   }
-  let thumbs = [];
+  let thumbs = [], thumbTimer;
+  const PARTS = ['Gentle', 'Steady', 'Tricky', 'Expert'];
   function showLevels() {
-    const first = L.defs.findIndex(d => d.fine), title = document.createElement('h3');
-    title.textContent = 'Masterpieces'; const more = document.createElement('small'); more.textContent = 'Much finer sand, and longer to play'; title.append(more);
-    const cards = L.defs.map((d, i) => {
-      const b = document.createElement('button'), n = document.createElement('span');
+    const cards = [], each = L.path.length / PARTS.length;
+    L.path.forEach((i, at) => {
+      if (at % each === 0) { const h = document.createElement('h3'); h.textContent = PARTS[at / each]; cards.push(h); }
+      const d = L.defs[i], b = document.createElement('button'), n = document.createElement('span'), shut = !open(i), state = [];
       b.type = 'button';
-      if (!thumbs[i]) { // drawn once, then kept
-        const g = L.build(d).grid, c = thumbs[i] = document.createElement('canvas'); c.width = c.height = Math.sqrt(g.length);
-        paintSand(c.getContext('2d'), new ImageData(c.width, c.width), g);
-      }
-      n.textContent = d.name + (done.includes(i) ? ' ✓' : ''); if (done.includes(i)) b.setAttribute('aria-label', d.name + ', cleared');
+      if (!thumbs[i]) { thumbs[i] = document.createElement('canvas'); thumbs[i].width = thumbs[i].height = 80; }
+      n.textContent = `${at + 1}. ${d.name}${done.includes(i) ? ' ✓' : ''}`;
+      if (stars.includes(i)) { const s = document.createElement('i'); s.className = 'star'; s.textContent = ' ★'; n.append(s); }
+      if (d.fine) { const s = document.createElement('small'); s.textContent = 'Masterpiece'; n.append(s); }
+      if (done.includes(i)) state.push('cleared'); if (stars.includes(i)) state.push('gold star'); if (shut) state.push('locked');
+      b.setAttribute('aria-label', [`${at + 1}. ${d.name}`, ...(d.fine ? ['masterpiece'] : []), ...state].join(', '));
       if (i === index) b.setAttribute('aria-current', 'true');
+      b.classList.toggle('shut', shut); b.disabled = shut;
       b.append(thumbs[i], n); b.onclick = () => { $('levels').close(); start(i); };
-      return b;
+      cards.push(b);
     });
-    cards.splice(first, 0, title); $('cards').replaceChildren(...cards); $('night').checked = night;
-    $('patterns').checked = patterns; $('levels').showModal();
+    $('cards').replaceChildren(...cards);
+    $('count').textContent = next() === undefined ? 'Every picture is open.' : `${done.length} of ${L.path.length} cleared. Finish ${L.defs[next()].name} to open the next one.`;
+    $('night').checked = night; $('timed').checked = timed; $('patterns').checked = patterns; $('levels').showModal();
+    drawThumbs();
+  }
+  function drawThumbs() { // one at a time, so the list opens straight away; each is drawn once, then kept
+    const i = $('levels').open ? L.path.find(i => !thumbs[i].drawn) : undefined;
+    if (i === undefined) return;
+    const g = L.build(L.defs[i]).grid, c = thumbs[i]; c.width = c.height = Math.sqrt(g.length); c.drawn = true;
+    paintSand(c.getContext('2d'), new ImageData(c.width, c.width), g);
+    clearTimeout(thumbTimer); thumbTimer = setTimeout(drawThumbs, 4);
   }
 
   // A short explanation the first time each obstacle turns up.
@@ -447,13 +492,14 @@
     if (game.status !== 'playing' || !history.length) return;
     let text = ''; for (const g of game.grid) text += String.fromCharCode(g);
     const { grid, taken, filled, thawed, ...rest } = game;
-    store.set('game', { stamp: stamp(), index, grid: btoa(text), rest });
+    store.set('game', { stamp: stamp(), index, grid: btoa(text), rest, timing });
   }
   function resume() {
     const g = store.get('game', null);
     if (!g || !L.defs[g.index]) return false;
     start(g.index); if (g.stamp !== stamp()) return false;
     game = { ...game, ...g.rest, grid: Uint8Array.from(atob(g.grid), c => c.charCodeAt(0)), settled: false }; store.set('game', g);
+    timing = timed && g.timing || null; showTitle();
     refresh(); say('Carrying on where you left off.'); floats.push({ words: 'Welcome back', t: 1.6 });
     return true;
   }
@@ -491,6 +537,11 @@
   function showNight() { document.body.classList.toggle('night', night); Sound.soft(night); }
   $('night').onchange = e => { night = e.target.checked; store.set('night', night); showNight(); };
 
+  $('timed').onchange = e => { // turning it off stops the clock at once; turning it on starts with a fresh picture
+    timed = e.target.checked; store.set('timed', timed);
+    if (!timed) { timing = null; showTitle(); } else if (!history.length && game.left === level.grid.length) newClock();
+  };
+
   const speedButtons = [...$('speeds').children];
   function showSpeed() { speedButtons.forEach((b, i) => b.setAttribute('aria-pressed', i === speed)); }
   speedButtons.forEach((b, i) => { b.onclick = () => { speed = i; store.set('speed', i); showSpeed(); }; });
@@ -499,7 +550,10 @@
   showSpeed(); showSound(); if (sound) Sound.set(true);
 
   makeFills(); showNight();
-  if (!resume()) start(Math.min(L.defs.length - 1, Math.max(0, store.get('last', 0) | 0)));
+  if (!resume()) {
+    const last = store.get('last', 0); index = -1;
+    start(open(last) ? last : next() ?? L.path[0]);
+  }
   window.sandSort = { get game() { return game; }, tap, start, get speed() { return speed; }, get lite() { return lite; }, keep }; // for testing
   requestAnimationFrame(t => { before = t; frame(t); });
 })();

@@ -46,7 +46,7 @@ footer { display: flex; justify-content: center; align-items: center; gap: 10px;
 #end.won { margin-bottom: max(20px, 6vh); }
 #end.won::backdrop { background: rgb(15 26 35 / .12); }
 @media (max-width: 374px) {
-  header button { padding: 0 9px; font-size: 15px; } h1 { font-size: 15px; } h1 small { display: none; }
+  header button { padding: 0 9px; font-size: 15px; } h1 { font-size: 15px; } h1:not(.timed) small { display: none; }
   footer { gap: 6px; padding-left: 6px; padding-right: 6px; } #speeds button { padding: 0 8px; font-size: 14px; } #sound { min-width: 0; padding: 0 8px; font-size: 14px; }
 }
 /* A phone on its side: buttons go either side so the game can use the full height. */
@@ -55,9 +55,19 @@ footer { display: flex; justify-content: center; align-items: center; gap: 10px;
   header, footer { flex: 0 0 150px; width: 150px; margin: 0; flex-direction: column; justify-content: center; align-items: stretch; gap: 10px; padding: 8px; }
   h1 { order: -1; } .tools, #speeds { flex-direction: column; }
 }
-#levels .row { position: sticky; bottom: -22px; margin: 0 -22px -22px; padding: 12px 22px; background: var(--paper); border-top: 1px solid #ddd3bb; }
+#levels .row { z-index: 2; position: sticky; bottom: -22px; margin: 0 -22px -22px; padding: 12px 22px; background: var(--paper); border-top: 1px solid #ddd3bb; }
 #cards h3 { grid-column: 1 / -1; margin: 10px 0 0; font-size: 19px; }
-#cards h3 small { display: block; font-size: 14px; font-weight: 500; opacity: .8; }
+#cards small, .check small { display: block; font-size: 13px; font-weight: 500; opacity: .8; }
+#cards .shut { opacity: 1; border-style: dashed; position: relative; }
+#cards .shut canvas { filter: grayscale(1); opacity: .3; }
+#cards .shut::before { content: ""; position: absolute; z-index: 1; left: 50%; top: 34px; width: 24px; height: 19px; margin-left: -12px; border-radius: 4px; background: #6b6250; }
+#cards .shut::after { content: ""; position: absolute; left: 50%; top: 21px; width: 16px; height: 18px; margin-left: -8px; border: 3px solid #6b6250; border-radius: 9px 9px 0 0; }
+.star { color: #a06a00; font-style: normal; }
+#levels #count { margin-bottom: 6px; }
+#clock { font-variant-numeric: tabular-nums; font-size: 15px; }
+.late #clock { color: #ffc95c; }
+.night .star { color: #f2b632; }
+.night #cards .shut::before { background: #c9b594; } .night #cards .shut::after { border-color: #c9b594; }
 .check { margin-bottom: 2px; }
 #dim { position: fixed; inset: 0; pointer-events: none; background: rgb(30 13 0 / .42); opacity: 0; transition: opacity .8s; }
 .night #dim { opacity: 1; }
