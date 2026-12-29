@@ -1,13 +1,14 @@
 // Sand Sort rules. No drawing in here, so the same code runs in the browser and in the tests.
 // Everything is deterministic: the same taps at the same ticks always give the same result.
 (function (root) {
-  const W = 80, H = 80;            // the sand picture, in grains
-  const RUN = 80, R = 8;           // belt: straight length and corner radius, in grains
+  // Belt distances are in units where the picture is always 80 wide. A picture has `size` x `size` grains
+  // (80, or 120 for the finer ones), so `fine` = size / 80 turns belt units into grains.
+  const RUN = 80, R = 8;           // belt: straight length and corner radius
   const BEND = Math.PI * R;
   const LOOP = 2 * RUN + 2 * BEND; // once round the belt
-  const SPEED = 0.5;               // grains travelled per tick (60 ticks a second)
+  const SPEED = 0.5;               // distance travelled per tick (60 ticks a second)
   const MOUTH = 5;                 // half the width of a bucket's opening
-  const GULP = 3;                  // most grains one bucket takes per tick
+  const GULP = 3;                  // most grains one bucket takes per tick (more when the sand is finer)
   const HOP = 18;                  // ticks a bucket spends jumping onto the belt
 
   const FROZEN = 128;              // added to a grain that is held in ice: it can't fall or be collected
@@ -15,7 +16,9 @@
   const colourOf = g => g & 15;    // low 4 bits: colour (0 = empty). The next 3: how light it is, only for looks.
 
   function create(level) {
+    const size = Math.sqrt(level.grid.length);
     return {
+      size, fine: size / RUN, settled: false,
       grid: level.grid.slice(),
       columns: level.columns.map(c => c.map(b => ({ ...b }))),
       slots: Array(level.slots).fill(null),
@@ -66,11 +69,11 @@
     });
   }
 
-  function fall(s) {
-    const g = s.grid;
+  function fall(s, again) {
+    const g = s.grid, W = s.size, H = W;
     let moved = false;
     for (let y = H - 2; y >= 0; y--) {
-      const ltr = Math.imul(s.tick * 13 + y * 7, 0x9E3779B1) >>> 31;
+      const ltr = Math.imul(s.tick * 13 + y * 7 + again * 5, 0x9E3779B1) >>> 31;
       for (let k = 0; k < W; k++) {
         const x = ltr ? k : W - 1 - k, i = y * W + x;
         if (!g[i] || g[i] & FROZEN) continue;
@@ -78,7 +81,7 @@
         let to = -1;
         if (!g[below]) to = below;
         else {
-          const d = Math.imul(s.tick * 31 + x * 17 + y * 101, 0x9E3779B1) >>> 31 ? 1 : -1; // scattered, but repeatable
+          const d = Math.imul(s.tick * 31 + x * 17 + y * 101 + again * 59, 0x9E3779B1) >>> 31 ? 1 : -1; // scattered, but repeatable
           if (x + d >= 0 && x + d < W && !g[below + d]) to = below + d;
           else if (x - d >= 0 && x - d < W && !g[below - d]) to = below - d;
         }
@@ -93,15 +96,15 @@
     if (s.status !== 'playing') return;
     s.tick++;
     s.turn = (s.turn + SPEED) % LOOP;
-    const floor = (H - 1) * W;
+    const W = s.size, floor = (W - 1) * W, k = s.fine;
     s.slots.forEach((b, i) => {
       if (!b) return;
       if (b.hop > 0) { b.hop--; return; }
       let p = slotPos(s, i);
       if (p > LOOP - MOUTH) p -= LOOP;
       if (p > RUN + MOUTH) return;
-      let gulp = GULP;
-      const lo = Math.max(0, Math.ceil(p - MOUTH)), hi = Math.min(W - 1, Math.floor(p + MOUTH));
+      let gulp = Math.round(GULP * k * k);
+      const lo = Math.max(0, Math.ceil((p - MOUTH) * k)), hi = Math.min(W - 1, Math.floor((p + MOUTH) * k));
       for (let x = lo; x <= hi && gulp && b.need; x++) {
         if (colourOf(s.grid[floor + x]) !== b.colour || s.grid[floor + x] & FROZEN) continue;
         s.taken.push({ x, slot: i, grain: s.grid[floor + x] });
@@ -114,7 +117,14 @@
       b.open = true; s.thawed.push(b);
       for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) s.grid[y * W + x] &= ~FROZEN;
     }
-    s.moving = fall(s);
+    // Finer sand falls more grains per tick, so it looks just as quick. Sand that has settled is left alone until disturbed.
+    if (s.taken.length || s.thawed.length) s.settled = false;
+    s.moving = false;
+    if (!s.settled) {
+      const falls = Math.floor(s.tick * k) - Math.floor((s.tick - 1) * k);
+      for (let n = 0; n < falls; n++) s.moving = fall(s, n) || s.moving;
+      s.settled = !s.moving;
+    }
     if (!s.left) s.status = 'won';
     else if (!s.moving && isStuck(s)) s.status = 'stuck';
   }
@@ -123,13 +133,14 @@
   function isStuck(s) {
     if (s.columns.some((_, c) => canRelease(s, c))) return false;
     const want = new Set(s.slots.filter(Boolean).map(b => b.colour));
+    const W = s.size;
     for (let x = 0; x < W; x++) {
-      const g = s.grid[(H - 1) * W + x];
+      const g = s.grid[(W - 1) * W + x];
       if (!(g & FROZEN) && want.has(colourOf(g))) return false;
     }
     return true;
   }
 
-  const api = { W, H, RUN, R, BEND, LOOP, HOP, FROZEN, colourOf, free, going, create, clone, slotPos, locked, canRelease, release, step };
+  const api = { RUN, R, BEND, LOOP, HOP, FROZEN, colourOf, free, going, create, clone, slotPos, locked, canRelease, release, step };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

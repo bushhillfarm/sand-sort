@@ -13,10 +13,11 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=20261229124029">
+<link rel="stylesheet" href="style.css?v=20261229130215">
 </head>
 <body>
 <canvas id="back" aria-hidden="true"></canvas>
+<canvas id="air" aria-hidden="true"></canvas>
 <header>
   <button id="menu" type="button">Levels</button>
   <h1 id="title"></h1>
@@ -37,6 +38,7 @@
   </div>
   <button id="sound" type="button" aria-pressed="false"></button>
 </footer>
+<div id="dim" aria-hidden="true"></div>
 <p id="say" class="sr" role="status"></p>
 
 <dialog id="end">
@@ -54,13 +56,15 @@
 <dialog id="levels">
   <h2>Choose a picture</h2>
   <div id="cards"></div>
+  <label class="check"><input id="night" type="checkbox"> Night light: dimmer, warmer and calmer</label>
   <label class="check"><input id="patterns" type="checkbox"> Show patterns on the colours</label>
   <div class="row"><button id="closeLevels" type="button">Close</button></div>
 </dialog>
 
-<script src="js/engine.js?v=20261229124029"></script>
-<script src="js/levels.js?v=20261229124029"></script>
-<script src="js/sound.js?v=20261229124029"></script>
-<script src="js/game.js?v=20261229124029"></script>
+<script src="js/engine.js?v=20261229130215"></script>
+<script src="js/levels.js?v=20261229130215"></script>
+<script src="js/sound.js?v=20261229130215"></script>
+<script src="js/scene.js?v=20261229130215"></script>
+<script src="js/game.js?v=20261229130215"></script>
 </body>
 </html>

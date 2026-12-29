@@ -1,6 +1,6 @@
 // Everything you see and tap. The rules live in engine.js, the pictures in levels.js.
 (function () {
-  const E = window.Engine, L = window.Levels, Sound = window.Sound, $ = id => document.getElementById(id);
+  const E = window.Engine, L = window.Levels, Sound = window.Sound, Scene = window.Scene, $ = id => document.getElementById(id);
 
   // Each colour also has its own pattern, so nobody has to rely on telling colours apart.
   // A pattern returns true where the darker shade goes; it stays still while sand moves through it.
@@ -15,20 +15,23 @@
     8: { name: 'cream', rgb: [246, 236, 212], pat: () => false },
     9: { name: 'pink', rgb: [238, 132, 164], pat: (x, y) => (x - y + 60) % 6 < 2 },
     10: { name: 'sky blue', rgb: [142, 204, 226], pat: (x, y) => (x + (y % 8 < 4 ? 0 : 4)) % 8 === 0 && y % 4 < 2 },
+    11: { name: 'teal', rgb: [30, 152, 150], pat: (x, y) => (x + 2 * y) % 8 < 2 },
+    12: { name: 'midnight blue', rgb: [40, 46, 92], pat: (x, y) => (x * 3 + y * 5) % 13 === 0, lift: 1.7 },
   };
 
   // Layout, in grains
   const WIDE = 108, PX = 14, PY = 3, TOP = 94, LOW = TOP + 2 * E.R, QUEUE = 121, ROW = 13, ROWS = 4;
   const TALL = QUEUE + ROW * ROWS + 1;
-  const UNDO_MAX = 60;
+  const UNDO_MAX = 60, FINALE = 250; // the celebration's length, in 60ths of a second (tap to skip it)
   // Speed runs the whole game (belt and sand together) slower or faster, so a picture is just as winnable at any speed.
   const SPEEDS = [['Slow', 0.55], ['Normal', 1], ['Fast', 1.75], ['Turbo', 3]];
   const calm = matchMedia('(prefers-reduced-motion: reduce)'); // for people who have asked their device for less movement
   const between = (a, b) => a + Math.random() * (b - a);
 
   const canvas = $('game'), ctx = canvas.getContext('2d');
-  const sand = document.createElement('canvas'); sand.width = E.W; sand.height = E.H;
-  const sandCtx = sand.getContext('2d'), image = sandCtx.createImageData(E.W, E.H);
+  const sand = document.createElement('canvas'); 
+  const sandCtx = sand.getContext('2d'), SIDE = E.RUN; // SIDE: the picture's width on screen, in belt units
+  let image, poured;
 
   const store = {
     get(k, d) { try { return JSON.parse(localStorage.getItem('sandsort.' + k)) ?? d; } catch { return d; } },
@@ -37,6 +40,7 @@
   let done = store.get('done', []), patterns = store.get('patterns', true), speed = store.get('speed', 1), sound = store.get('sound', false);
   if (!SPEEDS[speed]) speed = 1;
   let index = 0, level, game, history = [], flying = {}, slide = [], grains = [], pops = [], fills = {}, ended = false;
+  let night = store.get('night', false), lite = false, slow = 0, heat = [], bounce = [], rings = [], rockets = [];
   let sparks = [], floats = [], intro = 1, finale = 0, clock = 0, run = 0, lastFill = -999, shake = [];
 
   const tint = (rgb, k) => rgb.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
@@ -45,15 +49,17 @@
   let SHADES;
   function makeShades() {
     SHADES = {};
-    for (const [c, { rgb }] of Object.entries(COLOURS)) SHADES[c] = [1, 0.78].map(p => [0, 1, 2, 3, 4, 5, 6, 7].map(l => tint(rgb, p * (0.83 + l * 0.055))));
+    for (const [c, { rgb, lift }] of Object.entries(COLOURS)) SHADES[c] = [1, lift || 0.78].map(p => [0, 1, 2, 3, 4, 5, 6, 7].map(l => tint(rgb, p * (0.83 + l * 0.055))));
   }
   const shade = (colour, x, y, grain) => SHADES[colour][patterns && COLOURS[colour].pat(x, y) ? 1 : 0][(grain >> 4) & 7];
-  function paintSand(target, img, grid) {
+  function paintSand(target, img, grid, lit) {
+    const W = img.width, d = img.data;
     for (let i = 0; i < grid.length; i++) {
       const g = grid[i], o = i * 4;
-      if (!g) { img.data[o + 3] = 0; continue; }
-      const c = shade(E.colourOf(g), i % E.W, Math.floor(i / E.W), g);
-      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+      if (!g) { d[o + 3] = 0; continue; }
+      const c = shade(E.colourOf(g), i % W, Math.floor(i / W), g);
+      const k = lit && i >= W && !grid[i - W] ? 1.22 : 1; // the top of a heap catches the light
+      d[o] = c[0] * k; d[o + 1] = c[1] * k; d[o + 2] = c[2] * k; d[o + 3] = 255;
     }
     target.putImageData(img, 0, 0);
   }
@@ -70,12 +76,14 @@
   // ---- starting, undoing, tapping ----
   function start(i) {
     index = i; level = L.build(L.defs[i]); game = E.create(level);
+    sand.width = sand.height = game.size; image = sandCtx.createImageData(game.size, game.size); poured = new Uint8Array(game.grid.length);
+    store.set('game', null);
     history = []; reset(); store.set('last', i);
     $('title').innerHTML = ''; $('title').append(level.name);
     const small = document.createElement('small'); small.textContent = `Picture ${i + 1} of ${L.defs.length}`; $('title').append(small);
     makeTaps(); refresh(); fit(); intro = calm.matches ? 1 : 0; explain();
   }
-  function reset() { flying = {}; slide = game.columns.map(() => 0); grains = []; pops = []; sparks = []; floats = []; shake = []; ended = false; intro = 1; finale = 0; run = 0; lastFill = -999; Sound.sand(0); }
+  function reset() { flying = {}; slide = game.columns.map(() => 0); grains = []; pops = []; heat = []; bounce = []; rings = []; rockets = []; sparks = []; floats = []; shake = []; ended = false; intro = 1; finale = 0; run = 0; lastFill = -999; Sound.sand(0); }
   function tap(col) {
     if (game.status !== 'playing' || !game.columns[col].length) return;
     Sound.wake(); intro = 1;
@@ -128,6 +136,15 @@
     if (p <= E.RUN) return [right - p, LOW];
     const a = (p - E.RUN) / E.R; return [PX - Math.sin(a) * E.R, mid + Math.cos(a) * E.R];
   }
+  // Where the fairy lights hang: just outside the belt, evenly spaced.
+  const BULBS = ['#ffd36b', '#ff9d6b', '#ff86b0', '#8fd8ff', '#b7f08a'];
+  const LIGHTS = Array.from({ length: 50 }, (_, i) => {
+    const r = E.R + 5, bend = Math.PI * r, all = 2 * E.RUN + 2 * bend, mid = TOP + E.R; let p = i / 50 * all;
+    if (p < E.RUN) return [PX + p, mid - r]; p -= E.RUN;
+    if (p < bend) return [PX + E.RUN + Math.sin(p / r) * r, mid - Math.cos(p / r) * r]; p -= bend;
+    if (p < E.RUN) return [PX + E.RUN - p, mid + r]; p -= E.RUN;
+    return [PX - Math.sin(p / r) * r, mid + Math.cos(p / r) * r];
+  });
   function beltPath() {
     ctx.beginPath(); ctx.moveTo(PX, TOP); ctx.lineTo(PX + E.RUN, TOP);
     ctx.arc(PX + E.RUN, TOP + E.R, E.R, -Math.PI / 2, Math.PI / 2); ctx.lineTo(PX, LOW);
@@ -167,12 +184,14 @@
     }
     ctx.restore();
   }
-  let gloss, glass, frameFill, beltFill;
+  let gloss, glass, frameFill, beltFill, shadeTop, shadeLeft;
   function makeGradients() {
     const g = (x0, y0, x1, y1, stops) => { const q = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([a, c]) => q.addColorStop(a, c)); return q; };
     gloss = g(-5.2, 0, 5.2, 0, [[0, 'rgba(0,0,0,.28)'], [0.22, 'rgba(255,255,255,.32)'], [0.45, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.34)']]);
-    glass = g(PX, PY, PX + E.W, PY + E.H, [[0, 'rgba(255,255,255,.17)'], [0.28, 'rgba(255,255,255,.05)'], [0.285, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.08)']]);
-    frameFill = g(PX, PY, PX + E.W, PY + E.H, [[0, '#ffe3a1'], [0.3, '#c98f35'], [0.55, '#f6cf7c'], [1, '#8f5f22']]);
+    glass = g(PX, PY, PX + SIDE, PY + SIDE, [[0, 'rgba(255,255,255,.17)'], [0.28, 'rgba(255,255,255,.05)'], [0.285, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.08)']]);
+    frameFill = g(PX, PY, PX + SIDE, PY + SIDE, [[0, '#ffe3a1'], [0.3, '#c98f35'], [0.55, '#f6cf7c'], [1, '#8f5f22']]);
+    shadeTop = g(0, PY, 0, PY + 5, [[0, 'rgba(0,0,0,.42)'], [1, 'rgba(0,0,0,0)']]);
+    shadeLeft = g(PX, 0, PX + 4, 0, [[0, 'rgba(0,0,0,.3)'], [1, 'rgba(0,0,0,0)']]);
     beltFill = g(0, TOP - 3, 0, LOW + 3, [[0, '#7390a5'], [0.2, '#4b687d'], [0.8, '#3d586c'], [1, '#5f7d92']]);
   }
   function star(x, y, r, colour, alpha) {
@@ -181,19 +200,19 @@
     ctx.fill(); ctx.globalAlpha = 1;
   }
   // Sand pouring in from above to build a picture; t runs from 0 to 1.
-  const poured = new Uint8Array(E.W * E.H);
   function pour(grid, t) {
+    const W = game.size;
     poured.fill(0);
-    for (let y = E.H - 1; y >= 0; y--) for (let x = 0; x < E.W; x++) {
-      const g = grid[y * E.W + x]; if (!g) continue;
-      const wait = (1 - y / E.H) * 0.62 + ((x * 37 + y * 17) % 23) / 23 * 0.13;
-      const k = Math.max(0, Math.min(1, (t - wait) / 0.25)), ny = Math.round(y - (1 - k * k) * E.H);
-      if (ny >= 0) poured[ny * E.W + x] = g;
+    for (let y = W - 1; y >= 0; y--) for (let x = 0; x < W; x++) {
+      const g = grid[y * W + x]; if (!g) continue;
+      const wait = (1 - y / W) * 0.62 + ((x * 37 + y * 17) % 23) / 23 * 0.13;
+      const k = Math.max(0, Math.min(1, (t - wait) / 0.25)), ny = Math.round(y - (1 - k * k) * W);
+      if (ny >= 0) poured[ny * W + x] = g;
     }
     return poured;
   }
   function drawIce(b) {
-    const x = PX + b.x0, y = PY + b.y0, w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1;
+    const k = game.fine, x = PX + b.x0 / k, y = PY + b.y0 / k, w = (b.x1 - b.x0 + 1) / k, h = (b.y1 - b.y0 + 1) / k;
     ctx.fillStyle = 'rgba(214,243,255,.5)'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(x, y + h * 0.55); ctx.lineTo(x + w * 0.55, y); ctx.lineTo(x + w * 0.8, y); ctx.lineTo(x, y + h * 0.8); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 0.45; ctx.beginPath(); // cracks
@@ -206,16 +225,21 @@
   function draw() {
     ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, WIDE, TALL);
-    ctx.fillStyle = frameFill; ctx.beginPath(); ctx.roundRect(PX - 2.6, PY - 2.6, E.W + 5.2, E.H + 5.2, 2.6); ctx.fill();
-    ctx.fillStyle = '#121f2a'; ctx.beginPath(); ctx.roundRect(PX - 0.8, PY - 0.8, E.W + 1.6, E.H + 1.6, 0.8); ctx.fill();
-    paintSand(sandCtx, image, finale ? pour(level.grid, Math.min(1, finale / 110)) : intro < 1 ? pour(game.grid, intro) : game.grid);
-    ctx.drawImage(sand, PX, PY);
-    if (!calm.matches) for (let i = 0; i < 12; i++) { // glints on the sand
-      const age = (clock / 70 + i / 12 * 5) % 5, turn = Math.floor(clock / 350 + i / 12), q = (i * 1597 + turn * 2713 + i * turn * 331) % (E.W * E.H);
-      if (age < 1 && image.data[q * 4 + 3]) star(PX + q % E.W + 0.5, PY + Math.floor(q / E.W) + 0.5, 2.6 * Math.sin(age * Math.PI), '#fffbe8', 0.9 * Math.sin(age * Math.PI));
+    ctx.fillStyle = frameFill; ctx.beginPath(); ctx.roundRect(PX - 2.6, PY - 2.6, SIDE + 5.2, SIDE + 5.2, 2.6); ctx.fill();
+    ctx.fillStyle = '#121f2a'; ctx.beginPath(); ctx.roundRect(PX - 0.8, PY - 0.8, SIDE + 1.6, SIDE + 1.6, 0.8); ctx.fill();
+    paintSand(sandCtx, image, finale ? pour(level.grid, Math.min(1, finale / 110)) : intro < 1 ? pour(game.grid, intro) : game.grid, true);
+    ctx.drawImage(sand, PX, PY, SIDE, SIDE);
+    if (!calm.matches) for (let i = 0; i < 14; i++) { // glints on the sand
+      const W = game.size, age = (clock / 70 + i / 14 * 5) % 5, turn = Math.floor(clock / 350 + i / 14), q = (i * 1597 + turn * 2713 + i * turn * 331) * Math.round(game.fine * 2) % (W * W);
+      if (age < 1 && image.data[q * 4 + 3]) star(PX + (q % W + 0.5) / game.fine, PY + (Math.floor(q / W) + 0.5) / game.fine, 2.6 * Math.sin(age * Math.PI), '#fffbe8', 0.9 * Math.sin(age * Math.PI));
+    }
+    ctx.fillStyle = shadeTop; ctx.fillRect(PX, PY, SIDE, 5); ctx.fillStyle = shadeLeft; ctx.fillRect(PX, PY, 4, SIDE); // the frame's shadow
+    if (finale > 105 && finale < 165) { // a gleam sweeps across the finished picture
+      const x = PX - 40 + (finale - 105) / 60 * 160, g = ctx.createLinearGradient(x - 14, 0, x + 14, 8);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,250,225,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(PX, PY, SIDE, SIDE);
     }
     if (intro >= 1 && !finale) for (const b of game.ice) if (!b.open) drawIce(b);
-    ctx.fillStyle = glass; ctx.fillRect(PX, PY, E.W, E.H);
+    ctx.fillStyle = glass; ctx.fillRect(PX, PY, SIDE, SIDE);
 
     beltPath(); ctx.lineWidth = 7.6; ctx.strokeStyle = '#0f1a23'; ctx.stroke();
     beltPath(); ctx.lineWidth = 5.8; ctx.strokeStyle = beltFill; ctx.stroke();
@@ -226,6 +250,21 @@
       for (let i = 0; i < 5; i++) { ctx.rotate(Math.PI * 2 / 5); ctx.beginPath(); ctx.arc(0, 2.3, 0.85, 0, 7); ctx.fillStyle = '#5b3b12'; ctx.fill(); }
       ctx.restore();
     }
+
+    ctx.globalCompositeOperation = 'lighter';
+    LIGHTS.forEach(([x, y], i) => { // fairy lights round the belt
+      const on = calm.matches ? 0.6 : 0.35 + 0.65 * Math.max(0, Math.sin(clock / (night ? 60 : 26) - i * 0.85)), c = BULBS[i % BULBS.length], q = finale ? 1 : on;
+      if (!lite) { ctx.globalAlpha = q * (night ? 0.35 : 0.6); ctx.drawImage(Scene.glow(c), x - 2.6, y - 2.6, 5.2, 5.2); }
+      ctx.globalAlpha = 0.35 + 0.65 * q; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 0.62, 0, 7); ctx.fill();
+    });
+    game.slots.forEach((b, i) => { // light pouring down with the sand
+      if (!(heat[i] > 0.02) || !b) return;
+      const [x, y] = beltPoint(E.slotPos(game, i)), base = COLOURS[b.colour].rgb, rgb = base.map(v => Math.min(255, v + 40)).join(','), g = ctx.createLinearGradient(0, PY + SIDE - 9, 0, y);
+      g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(0.45, `rgba(${rgb},${0.55 * heat[i]})`); g.addColorStop(1, `rgba(${rgb},${0.15 * heat[i]})`);
+      ctx.globalAlpha = (night ? 0.45 : 0.9) * (1.25 - (base[0] + base[1] + base[2]) / 765); ctx.fillStyle = g; // gentler for pale colours ctx.beginPath(); ctx.moveTo(x - 6.5, PY + SIDE - 9); ctx.lineTo(x + 6.5, PY + SIDE - 9); ctx.lineTo(x + 5, y); ctx.lineTo(x - 5, y); ctx.fill();
+      ctx.drawImage(Scene.glow(css(COLOURS[b.colour].rgb)), x - 11, y - 11, 22, 22);
+    });
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 
     const used = game.slots.filter(Boolean).length;
     game.slots.forEach((b, i) => { // empty spaces
@@ -257,9 +296,14 @@
       let [x, y] = beltPoint(E.slotPos(game, i));
       const f = flying[i];
       if (f && b.hop) { const k = 1 - b.hop / E.HOP; x = f.x + (x - f.x) * k; y = f.y + (y - f.y) * k - Math.sin(k * Math.PI) * 5; }
-      bucket(b, x, y);
+      bucket(b, x, y, { scale: 1 + Math.sin((bounce[i] || 0) * 9) * (bounce[i] || 0) * 0.16 });
     });
     for (const p of pops) bucket(p.b, p.x, p.y - (1 - p.t) * 5, { scale: 0.2 + p.t * 1.05 });
+    ctx.globalCompositeOperation = 'lighter';
+    for (const q of rings) { ctx.globalAlpha = q.life * (night ? 0.4 : 0.8); ctx.strokeStyle = q.c; ctx.lineWidth = 0.4 + q.life * 1.6; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); }
+    for (const q of rockets) { ctx.globalAlpha = 0.9; ctx.drawImage(Scene.glow(q.c), q.x - 3.5, q.y - 3.5, 7, 7); }
+    if (!lite) for (const p of sparks) if (p.star) { ctx.globalAlpha = Math.min(1, p.life / 25) * 0.55; ctx.drawImage(Scene.glow(p.c), p.x - p.size * 3, p.y - p.size * 3, p.size * 6, p.size * 6); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     for (const p of sparks) {
       if (p.star) { star(p.x, p.y, p.size * 1.8, p.c, Math.min(1, p.life / 20)); continue; }
       ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.c; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
@@ -275,7 +319,8 @@
   // ---- running ----
   function burst(x, y, colours, n, power) {
     if (calm.matches) return;
-    for (let i = 0; i < n && sparks.length < 500; i++) {
+    if (night) { n = Math.ceil(n * 0.5); power *= 0.7; }
+    for (let i = 0; i < n && sparks.length < (lite ? 250 : 600); i++) {
       const a = Math.random() * 7, v = power * between(0.3, 1);
       sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.35, life: between(30, 65), size: between(0.8, 1.8), star: i % 5 === 0, c: colours[i % colours.length] });
     }
@@ -283,10 +328,13 @@
   function tick() { // one step of the game itself; how many of these happen a second depends on the speed button
     const shut = game.columns.map(q => q.length && E.locked(game, q[0]));
     E.step(game);
-    for (const t of game.taken) grains.push({ x: PX + t.x, y: PY + E.H, v: between(0.2, 0.6), to: beltPoint(E.slotPos(game, t.slot))[0], c: css(SHADES[E.colourOf(t.grain)][0][(t.grain >> 4) & 7]) });
+    game.slots.forEach((b, i) => { if (b && b.hop === 1) bounce[i] = 1; });
+    for (const t of game.taken) heat[t.slot] = 1;
+    for (const t of game.taken) if (game.fine === 1 || (t.x + game.tick) % 2) grains.push({ x: PX + t.x / game.fine, y: PY + SIDE, v: between(0.2, 0.6), to: beltPoint(E.slotPos(game, t.slot))[0], c: css(SHADES[E.colourOf(t.grain)][0][(t.grain >> 4) & 7]) });
     for (const f of game.filled) {
       const [x, y] = beltPoint(E.slotPos(game, f.slot)), rgb = COLOURS[f.bucket.colour].rgb;
-      pops.push({ b: f.bucket, x, y, t: 1 }); burst(x, y, [css(rgb), css(tint(rgb, 1.25)), '#fff3c9'], 26, 0.9);
+      pops.push({ b: f.bucket, x, y, t: 1 }); burst(x, y, [css(rgb), css(tint(rgb, 1.25)), '#fff3c9'], 30, 0.95);
+      if (!calm.matches) rings.push({ x, y, r: 3, life: 1, c: css(tint(rgb, 1.3)) });
       run = game.tick - lastFill < 100 ? run + 1 : 0; lastFill = game.tick;
       if (run) floats.push({ words: ['', 'Double!', 'Triple!', 'Brilliant!'][Math.min(3, run)], t: 1 });
       Sound.fill(run);
@@ -299,7 +347,7 @@
   }
   function thaw() {
     for (const b of game.thawed) {
-      for (let i = 0; i < 3; i++) burst(PX + between(b.x0, b.x1), PY + between(b.y0, b.y1), ['#e6f8ff', '#a9def2', '#ffffff'], 16, 0.8);
+      for (let i = 0; i < 3; i++) burst(PX + between(b.x0, b.x1) / game.fine, PY + between(b.y0, b.y1) / game.fine, ['#e6f8ff', '#a9def2', '#ffffff'], 16, 0.8);
       Sound.melt(); say('Some ice has melted.');
     }
   }
@@ -313,13 +361,20 @@
     floats = floats.filter(f => (f.t -= 0.016) > 0).slice(-1);
     pops = pops.filter(p => (p.t -= 0.06) > 0);
     slide = slide.map(v => Math.max(0, v - 0.1)); shake = shake.map(v => Math.max(0, v - 0.05));
+    heat = heat.map(v => v * 0.88); bounce = bounce.map(v => Math.max(0, v - 0.045));
+    for (const q of rings) { q.r += 0.75; q.life -= 0.035; } rings = rings.filter(q => q.life > 0);
+    for (const q of rockets) {
+      q.y -= q.v; q.v *= 0.985; if (clock % 2) sparks.push({ x: q.x, y: q.y + 2, vx: between(-0.08, 0.08), vy: 0.15, life: 24, size: 0.8, c: '#ffd98a' });
+      if (q.y <= q.top) { q.gone = true; burst(q.x, q.y, [q.c, q.c, '#fff3c9'], 64, 1.35); rings.push({ x: q.x, y: q.y, r: 2, life: 1, c: q.c }); }
+    }
+    rockets = rockets.filter(q => !q.gone);
     if (full) full--;
     if (game.status === 'playing' || ended || pops.length) return;
     if (game.status === 'won') { // the picture pours back in, with fireworks
-      if (!finale) { Sound.win(); if (calm.matches) finale = 170; }
-      if (finale < 170) {
+      if (!finale) { Sound.win(); if (calm.matches) finale = FINALE; }
+      if (finale < FINALE) {
         finale++;
-        if (finale > 70 && finale % 13 === 0) { const c = Object.values(COLOURS).map(q => css(q.rgb)); burst(between(PX + 8, PX + E.W - 8), between(PY + 10, PY + 50), [c[Math.floor(between(0, 10))], c[Math.floor(between(0, 10))], '#fff3c9'], 46, 1.25); }
+        if (finale > 50 && finale < FINALE - 50 && finale % (night ? 30 : 14) === 0) rockets.push({ x: between(PX + 6, PX + SIDE - 6), y: TOP + 10, v: between(1.5, 1.9), top: between(PY + 8, PY + 48), c: css(tint(COLOURS[Math.floor(between(1, 12))].rgb, 1.25)) });
         return;
       }
     } else Sound.stuck();
@@ -328,6 +383,7 @@
   function finish() {
     ended = true;
     const won = game.status === 'won', last = index === L.defs.length - 1;
+    if (won) store.set('game', null);
     if (won && !done.includes(index)) { done.push(index); store.set('done', done); }
     $('end').classList.toggle('won', won);
     $('endTitle').textContent = won ? 'Picture cleared!' : 'The belt is stuck';
@@ -339,16 +395,23 @@
     $('endOther').onclick = () => { $('end').close(); start(index); };
     $('end').showModal();
   }
+  let thumbs = [];
   function showLevels() {
-    $('cards').replaceChildren(...L.defs.map((d, i) => {
-      const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span');
-      b.type = 'button'; c.width = E.W; c.height = E.H;
-      paintSand(c.getContext('2d'), new ImageData(E.W, E.H), L.build(d).grid);
+    const first = L.defs.findIndex(d => d.fine), title = document.createElement('h3');
+    title.textContent = 'Masterpieces'; const more = document.createElement('small'); more.textContent = 'Much finer sand, and longer to play'; title.append(more);
+    const cards = L.defs.map((d, i) => {
+      const b = document.createElement('button'), n = document.createElement('span');
+      b.type = 'button';
+      if (!thumbs[i]) { // drawn once, then kept
+        const g = L.build(d).grid, c = thumbs[i] = document.createElement('canvas'); c.width = c.height = Math.sqrt(g.length);
+        paintSand(c.getContext('2d'), new ImageData(c.width, c.width), g);
+      }
       n.textContent = d.name + (done.includes(i) ? ' ✓' : ''); if (done.includes(i)) b.setAttribute('aria-label', d.name + ', cleared');
       if (i === index) b.setAttribute('aria-current', 'true');
-      b.append(c, n); b.onclick = () => { $('levels').close(); start(i); };
+      b.append(thumbs[i], n); b.onclick = () => { $('levels').close(); start(i); };
       return b;
-    }));
+    });
+    cards.splice(first, 0, title); $('cards').replaceChildren(...cards); $('night').checked = night;
     $('patterns').checked = patterns; $('levels').showModal();
   }
 
@@ -368,31 +431,38 @@
     $('tip').showModal();
   }
 
-  let scale = 1;
+  let scale = 1, picture = { x: 0, y: 0, w: 1 };
   function fit() {
     const box = $('main').getBoundingClientRect(), k = Math.min(box.width / WIDE, box.height / TALL), dpr = Math.min(3, devicePixelRatio || 1);
     canvas.style.width = k * WIDE + 'px'; canvas.style.height = k * TALL + 'px';
-    makeBack();
+    Scene.set(L.defs[index], index); document.querySelector('meta[name=theme-color]').content = document.body.style.background = L.defs[index].sky[0];
     canvas.width = Math.round(k * WIDE * dpr); canvas.height = Math.round(k * TALL * dpr); scale = k * dpr;
     makeGradients();
+    const c = canvas.getBoundingClientRect(); picture = { x: c.left + PX * k, y: c.top + PY * k, w: SIDE * k };
     draw();
   }
-  // Behind everything: evening sky and sand dunes, in colours chosen for each picture.
-  function makeBack() {
-    const b = $('back'), w = b.width = innerWidth, h = b.height = innerHeight, c = b.getContext('2d'), sky = L.defs[index].sky, rnd = L.random(index + 5);
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, sky[0]); g.addColorStop(1, sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(255,248,225,${0.1 + rnd() * 0.45})`; const r = 0.6 + rnd() * 1.2; c.beginPath(); c.arc(rnd() * w, rnd() * h * 0.7, r, 0, 7); c.fill(); }
-    for (let d = 0; d < 3; d++) {
-      const base = h * (0.7 + d * 0.1), p = rnd() * 6, wide = Math.max(w, 500);
-      c.beginPath(); c.moveTo(0, h);
-      for (let x = 0; x <= w + 8; x += 8) c.lineTo(x, base + Math.sin(x / wide * (5 + d) + p) * h * 0.035 + Math.sin(x / wide * 11 + p * 2) * h * 0.012);
-      c.lineTo(w, h); c.closePath(); c.fillStyle = `rgba(10,20,30,${0.2 + d * 0.06})`; c.fill();
-    }
-    document.querySelector('meta[name=theme-color]').content = sky[0]; document.body.style.background = sky[0];
+  // Remember a half-finished picture, so closing the game (or nodding off) doesn't lose it.
+  const stamp = () => { const d = L.defs[index]; return [d.name, d.slots, d.columns, d.mix, d.seed, (d.order || '').length].join(); };
+  function keep() {
+    if (game.status !== 'playing' || !history.length) return;
+    let text = ''; for (const g of game.grid) text += String.fromCharCode(g);
+    const { grid, taken, filled, thawed, ...rest } = game;
+    store.set('game', { stamp: stamp(), index, grid: btoa(text), rest });
   }
-  let before = 0, owed = 0, owedFx = 0;
+  function resume() {
+    const g = store.get('game', null);
+    if (!g || !L.defs[g.index]) return false;
+    start(g.index); if (g.stamp !== stamp()) return false;
+    game = { ...game, ...g.rest, grid: Uint8Array.from(atob(g.grid), c => c.charCodeAt(0)), settled: false }; store.set('game', g);
+    refresh(); say('Carrying on where you left off.'); floats.push({ words: 'Welcome back', t: 1.6 });
+    return true;
+  }
+  let before = 0, owed = 0, owedFx = 0, frames = 0;
   function frame(now) {
-    const real = Math.min((now - before) * 60 / 1000, 4), paused = document.querySelector('dialog[open]'); before = now;
+    const gap = now - before, real = Math.min(gap * 60 / 1000, 4), paused = document.querySelector('dialog[open]'); before = now;
+    // If this device can't keep up, quietly drop the fanciest effects.
+    // (Low Power Mode on an iPhone gives 30 frames a second, a gap of 33. That's fine and doesn't count.)
+    if (gap < 200) { slow = Math.max(0, slow + (gap > 45 ? 1 : -1)); if (slow > 120) lite = true; }
     let took = 0;
     if (!paused) {
       if (intro >= 1) owed += real * SPEEDS[speed][1];
@@ -400,7 +470,8 @@
       for (owedFx += real; owedFx >= 1; owedFx--) effects();
     }
     Sound.sand(took);
-    draw(); requestAnimationFrame(frame);
+    draw(); if (++frames % 2) Scene.draw(calm.matches ? 0 : clock, sand, picture, (night ? 0.55 : 1) * (finale ? 1.25 : 1), calm.matches, lite);
+    requestAnimationFrame(frame);
   }
 
   $('undo').onclick = undo;
@@ -410,11 +481,15 @@
   $('closeLevels').onclick = () => $('levels').close();
   $('levels').addEventListener('close', () => { if (game.status !== 'playing') ended = false; });
   $('end').addEventListener('cancel', e => e.preventDefault());
-  $('patterns').onchange = e => { patterns = e.target.checked; store.set('patterns', patterns); makeFills(); showCards(); };
+  $('patterns').onchange = e => { patterns = e.target.checked; store.set('patterns', patterns); thumbs = []; makeFills(); showCards(); };
   const showCards = () => { $('levels').close(); showLevels(); };
   addEventListener('keydown', e => { if (!document.querySelector('dialog[open]') && /^[1-9]$/.test(e.key) && game.columns[e.key - 1]) tap(e.key - 1); });
   addEventListener('resize', fit);
-  document.addEventListener('visibilitychange', () => (document.hidden ? Sound.rest() : Sound.wake()));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); Sound.rest(); } else Sound.wake(); });
+  addEventListener('pagehide', keep); setInterval(keep, 15000);
+  $('stage').addEventListener('pointerdown', () => { if (finale > 20) finale = FINALE; });
+  function showNight() { document.body.classList.toggle('night', night); Sound.soft(night); }
+  $('night').onchange = e => { night = e.target.checked; store.set('night', night); showNight(); };
 
   const speedButtons = [...$('speeds').children];
   function showSpeed() { speedButtons.forEach((b, i) => b.setAttribute('aria-pressed', i === speed)); }
@@ -423,8 +498,8 @@
   $('sound').onclick = () => { sound = !sound; store.set('sound', sound); Sound.set(sound); showSound(); if (sound) Sound.fill(1); };
   showSpeed(); showSound(); if (sound) Sound.set(true);
 
-  makeFills();
-  start(Math.min(L.defs.length - 1, Math.max(0, store.get('last', 0) | 0)));
-  window.sandSort = { get game() { return game; }, tap, start, get speed() { return speed; } }; // for testing
+  makeFills(); showNight();
+  if (!resume()) start(Math.min(L.defs.length - 1, Math.max(0, store.get('last', 0) | 0)));
+  window.sandSort = { get game() { return game; }, tap, start, get speed() { return speed; }, get lite() { return lite; }, keep }; // for testing
   requestAnimationFrame(t => { before = t; frame(t); });
 })();

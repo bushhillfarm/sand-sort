@@ -1,10 +1,10 @@
 // Soft sounds, made on the spot (no sound files). Silent unless the player turns sound on.
 (function () {
-  let ac, out, sandGain, on = false;
+  let ac, out, sandGain, on = false, soft = false;
   const NOTES = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784, 880]; // these always sound well together
   function setUp() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    ac = new AC(); out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
+    ac = new AC(); out = ac.createGain(); out.gain.value = soft ? 0.22 : 0.5; out.connect(ac.destination);
     const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const hiss = ac.createBufferSource(), band = ac.createBiquadFilter();
@@ -22,6 +22,7 @@
   }
   window.Sound = {
     set(v) { on = v; if (on && !ac && !setUp()) on = false; if (ac) on ? ac.resume() : ac.suspend(); },
+    soft(v) { soft = v; if (out) out.gain.value = soft ? 0.22 : 0.5; }, // quieter with the night light on
     wake() { if (on && ac && ac.state !== 'running') ac.resume(); }, // phones only allow sound after a touch
     rest() { if (ac) ac.suspend(); },
     sand(amount) { if (on && ac) sandGain.gain.setTargetAtTime(Math.min(0.12, amount * 0.02), ac.currentTime, 0.06); },
