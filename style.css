@@ -1,0 +1,57 @@
+:root { --deep: #23394a; --mid: #31506a; --line: #6f91a8; --paper: #f7f1e3; --ink: #1c2b36; --go: #f2b632; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  background: var(--deep); color: var(--paper);
+  font: 500 16px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; width: 100%; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 17px; margin: 0; text-align: center; line-height: 1.15; }
+h1 small { display: block; font-size: 13px; font-weight: 500; opacity: .85; }
+.tools { display: flex; gap: 6px; }
+button {
+  font: inherit; font-weight: 600; color: var(--paper); background: rgb(30 48 64 / .72); border: 1px solid rgb(255 255 255 / .28);
+  border-radius: 10px; min-height: 44px; padding: 0 12px; cursor: pointer;
+}
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+main { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; }
+#stage { position: relative; }
+canvas { display: block; }
+#taps button { position: absolute; background: none; border: 0; border-radius: 12px; padding: 0; min-height: 0; -webkit-tap-highlight-color: transparent; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+dialog { border: 0; border-radius: 18px; background: var(--paper); color: var(--ink); padding: 22px; width: min(92vw, 460px); max-height: 90dvh; overflow: auto; }
+dialog::backdrop { background: rgb(15 26 35 / .6); }
+dialog h2 { margin: 0 0 8px; font-size: 24px; }
+dialog p { margin: 0 0 18px; }
+dialog button { background: transparent; color: var(--ink); border-color: #8b8470; }
+dialog button.main { background: var(--go); border-color: var(--go); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+#cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; margin: 14px 0; }
+#cards button { padding: 6px; font-size: 14px; line-height: 1.2; display: flex; flex-direction: column; gap: 5px; align-items: center; }
+#cards button[aria-current] { border: 3px solid var(--go); padding: 4px; }
+#cards canvas { width: 100%; border-radius: 5px; image-rendering: pixelated; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 10px; }
+.check input { width: 22px; height: 22px; }
+#back { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+footer { display: flex; justify-content: center; align-items: center; gap: 10px; padding: 6px 10px 8px; }
+#speeds { display: flex; background: rgb(20 34 45 / .6); border: 1px solid rgb(255 255 255 / .28); border-radius: 12px; overflow: hidden; }
+#speeds button { border: 0; border-radius: 0; background: none; padding: 0 11px; font-size: 15px; }
+#speeds button[aria-pressed="true"] { background: var(--go); color: var(--ink); }
+#speeds button:focus-visible { outline-offset: -3px; }
+#sound { white-space: nowrap; font-size: 15px; padding: 0 10px; min-width: 104px; }
+#end.won { margin-bottom: max(20px, 6vh); }
+#end.won::backdrop { background: rgb(15 26 35 / .12); }
+@media (max-width: 374px) {
+  header button { padding: 0 9px; font-size: 15px; } h1 { font-size: 15px; } h1 small { display: none; }
+  footer { gap: 6px; padding-left: 6px; padding-right: 6px; } #speeds button { padding: 0 8px; font-size: 14px; } #sound { min-width: 0; padding: 0 8px; font-size: 14px; }
+}
+/* A phone on its side: buttons go either side so the game can use the full height. */
+@media (orientation: landscape) and (max-height: 560px) {
+  body { flex-direction: row; }
+  header, footer { flex: 0 0 150px; width: 150px; margin: 0; flex-direction: column; justify-content: center; align-items: stretch; gap: 10px; padding: 8px; }
+  h1 { order: -1; } .tools, #speeds { flex-direction: column; }
+}
