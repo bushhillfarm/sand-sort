@@ -39,7 +39,8 @@
   const lawn = (y0, amp = 2) => (x, y) => y >= y0 + Math.sin(x * 0.13) * amp + (x % 5 === 0 ? -2 : x % 3 === 0 ? -1 : 0);
 
   // slots: belt spaces. columns: bucket columns. mix: how jumbled the buckets are.
-  // hidden: share of "?" buckets. locked: share of padlocked buckets. sky: page colours behind the game.
+  // hidden: share of "?" buckets. locked: share of padlocked buckets.
+  // roped: chance that two neighbours are tied together. ice: frozen blocks [x0, y0, x1, y1, buckets to fill before it melts]. sky: page colours behind the game.
   // Add new pictures at the END: the player's "cleared" ticks are stored by position.
   const defs = [
     { name: 'Sunset', slots: 5, columns: 3, mix: 9, seed: 1, order: '5555553555255552553223222532222222223222232', sky: ['#3d2348', '#8a3f4f'], paint: () =>
@@ -135,6 +136,60 @@
       return b.shape([[35.5, 30], [42.5, 30], [39, 38]], ORANGE).rect(0, 69, 79, 74, BROWN, (x, y) => (y === 69 ? 0.8 : Math.sin(x * 0.3 + y * 2) * 0.6))
         .oval(33, 69, 3.4, 2, ORANGE).oval(45, 69, 3.4, 2, ORANGE).oval(8, 66, 7, 3, GREEN).oval(70, 66, 8, 3.4, GREEN).oval(74, 77, 6, 2.6, GREEN);
     } },
+    { name: 'Snowman', slots: 6, columns: 4, mix: 9, seed: 1, ice: [[5, 60, 20, 74, 5], [60, 22, 74, 36, 14]], order: 'aaa5aa88585a8515585557855555585555557512758', sky: ['#10244a', '#4a7396'], paint: () => {
+      const b = board(BLUE, fade(0, 66, -0.8, 0.8));
+      [[8, 10], [18, 26], [66, 8], [72, 24], [60, 34], [7, 44], [24, 6], [56, 50]].forEach(([x, y]) => b.oval(x, y, 1.7, 1.7, CREAM));
+      return b.each((x, y) => y >= 65 + Math.sin(x * 0.1) * 2, SKY, (x, y) => 0.7 - (y - 64) / 14)
+        .line(24, 52, 9, 40, 1.1, BROWN).line(14, 44, 10, 48, 0.8, BROWN).line(56, 52, 72, 41, 1.1, BROWN).line(67, 44, 71, 49, 0.8, BROWN)
+        .oval(40, 58, 19, 17, CREAM).oval(40, 32, 13, 13, CREAM)
+        .rect(31, 5, 49, 20, BROWN, tube(40, 10)).rect(25, 19, 55, 21, BROWN).rect(31, 14, 49, 18, RED, tube(40, 10))
+        .oval(35, 29, 1.7, 1.9, BROWN, () => -1).oval(45, 29, 1.7, 1.9, BROWN, () => -1).shape([[39, 31], [54, 35], [39, 36]], ORANGE, (x, y) => (y < 34 ? 0.7 : -0.3))
+        .oval(40, 44.5, 13.5, 3.6, RED, x => (x % 5 < 2 ? -0.7 : 0.4)).rect(46, 45, 52, 62, RED, (x, y) => (y % 5 < 2 ? -0.7 : 0.4))
+        .oval(39, 54, 1.7, 1.7, BROWN).oval(39, 63, 1.7, 1.7, BROWN);
+    } },
+    { name: 'Ice cream', slots: 8, columns: 4, mix: 9, seed: 1, hidden: 0.12, ice: [[8, 58, 24, 72, 4], [57, 58, 73, 72, 8], [32, 26, 47, 38, 18]], order: 'aa7aaaaaaaaaa7aaaaaaa4aaaaa9a4aa7a8a859134a8', sky: ['#3b2350', '#a35a7a'], paint: () => {
+      const b = board(SKY, fade(0, 80)).shape([[22, 44], [58, 44], [40, 79.5]], BROWN, (x, y) => ((x + y) % 7 === 0 || (x - y + 80) % 7 === 0 ? -0.9 : 0.5))
+        .oval(29, 38, 13, 11.5, PINK).oval(51, 38, 13, 11.5, GREEN).oval(40, 24, 14, 13, CREAM)
+        .each((x, y) => y >= 44 && y <= 48 + Math.sin(x * 0.8) * 2.2 && x >= 22 && x <= 39, PINK).each((x, y) => y >= 44 && y <= 48 + Math.sin(x * 0.8 + 1) * 2.2 && x >= 40 && x <= 58, GREEN);
+      [[32, 20], [44, 17], [39, 28], [48, 26], [34, 29]].forEach(([x, y], i) => b.line(x, y, x + 2, y + (i % 2 ? 2 : -2), 0.8, i % 2 ? BLUE : YELLOW));
+      return b.oval(40, 9.5, 5, 5, RED).line(40, 6, 46, 1, 0.8, BROWN);
+    } },
+    { name: 'Cactus', slots: 6, columns: 4, mix: 4, seed: 4, roped: 0.2, sky: ['#4a2440', '#b5613f'], paint: () =>
+      board(ORANGE, fade(0, 62)).oval(63, 16, 10, 10, YELLOW).shape([[0, 62], [4, 42], [19, 42], [27, 62]], BROWN, planks).shape([[56, 62], [64, 47], [76, 47], [80, 52], [80, 62]], BROWN, planks)
+        .each((x, y) => y >= 60 + Math.sin(x * 0.09 + 1) * 3, YELLOW, (x, y) => Math.sin(x * 0.2 + y * 0.9) * 0.6)
+        .line(40, 24, 40, 72, 7.5, GREEN, x => Math.sin(x * 1.5) * 0.6 + 0.2)
+        .line(40, 52, 22, 52, 4.4, GREEN, x => Math.sin(x * 1.5) * 0.5).line(22, 52, 22, 36, 4.4, GREEN, x => Math.sin(x * 1.5) * 0.5)
+        .line(40, 44, 58, 44, 4.2, GREEN, x => Math.sin(x * 1.5) * 0.5).line(58, 44, 58, 31, 4.2, GREEN, x => Math.sin(x * 1.5) * 0.5)
+        .oval(40, 14.5, 5.4, 4, PINK).oval(22, 30, 4, 3, PINK).oval(58, 25, 4, 3, PINK).oval(12, 72, 5, 3.4, BROWN).oval(66, 73, 6, 3.4, BROWN) },
+    { name: 'Ginger cat', slots: 7, columns: 5, mix: 9, seed: 1, hidden: 0.12, roped: 0.18, order: '77766777826826662666826662682662666286694826', sky: ['#241640', '#5b3a6e'], paint: () => {
+      const stripes = (x, y) => (y % 9 < 3 && Math.abs(x - 38) > 7 ? -0.9 : 0.35 - (x - 38) / 40);
+      const b = board(PURPLE, fade(0, 66, -0.8, 0.7)).oval(64, 14, 9.5, 9.5, CREAM).rect(0, 66, 79, 79, BROWN, planks)
+        .line(52, 64, 67, 58, 3.6, ORANGE, stripes).line(67, 58, 66, 42, 3.4, ORANGE, (x, y) => (y % 7 < 3 ? -0.9 : 0.3))
+        .oval(38, 50, 17.5, 21, ORANGE, stripes).oval(38, 56, 8.5, 13, CREAM)
+        .shape([[24, 24], [25, 6], [37, 15]], ORANGE).shape([[52, 24], [51, 6], [39, 15]], ORANGE).shape([[27, 18], [27.5, 10.5], [33, 15]], PINK).shape([[49, 18], [48.5, 10.5], [43, 15]], PINK)
+        .oval(38, 26, 15, 12.5, ORANGE, (x, y) => (y < 20 && x % 5 < 2 ? -0.9 : 0.3)).oval(38, 32, 6.4, 4.4, CREAM);
+      for (const x of [31, 45]) b.oval(x, 25, 3.5, 3.7, GREEN).oval(x, 25, 1.2, 3, PURPLE, () => -1);
+      return b.oval(38, 30, 1.9, 1.4, PINK).oval(30, 69, 5.4, 3.4, CREAM).oval(46, 69, 5.4, 3.4, CREAM);
+    } },
+    { name: 'Sea turtle', slots: 7, columns: 5, mix: 16, seed: 3, locked: 0.1, ice: [[4, 60, 18, 73, 4], [30, 4, 46, 16, 14]], sky: ['#0a2a4a', '#1f7280'], paint: () => {
+      const b = board(BLUE, (x, y) => 0.9 - y / 42 + Math.sin((x - y * 0.6) * 0.22) * 0.25);
+      b.shape([[50, 42], [70, 60], [62, 66], [42, 50]], YELLOW, ball(56, 52, 12)).shape([[22, 40], [5, 50], [9, 57], [30, 50]], YELLOW, ball(16, 48, 12)).oval(67, 26, 8.5, 7, YELLOW).line(56, 32, 64, 28, 4, YELLOW)
+        .oval(38, 36, 25, 18, BROWN).oval(38, 34.5, 23, 16, GREEN);
+      [[38, 34], [25, 35], [51, 35], [31, 24], [45, 24], [31, 45], [45, 45]].forEach(([x, y]) => b.oval(x, y, 5, 4, ORANGE));
+      b.oval(70, 24, 1.8, 1.8, BLUE, () => -1).oval(72, 10, 2, 2, CREAM).oval(76, 4, 1.4, 1.4, CREAM).oval(12, 14, 2, 2, CREAM);
+      return b.line(8, 78, 8, 64, 1.7, PINK).line(8, 70, 15, 62, 1.5, PINK).line(8, 72, 3, 65, 1.5, PINK).line(72, 78, 72, 66, 1.7, PINK).line(72, 72, 78, 64, 1.5, PINK).line(72, 73, 66, 68, 1.5, PINK)
+        .each((x, y) => y >= 72 + Math.sin(x * 0.15) * 1.5, CREAM, (x, y) => Math.sin(x * 0.4 + y * 1.4) * 0.6);
+    } },
+    { name: 'Castle', slots: 7, columns: 5, mix: 16, seed: 4, hidden: 0.12, roped: 0.12, ice: [[24, 52, 32, 64, 4], [48, 52, 56, 64, 7]], sky: ['#1c2a55', '#6a6fa0'], paint: () => {
+      const bricks = (x, y) => (y % 5 === 0 || (x + (Math.floor(y / 5) % 2) * 4) % 8 === 0 ? -0.8 : 0.35);
+      const b = board(SKY, fade(0, 64)).cloud(10, 10, 0.9).each((x, y) => y >= 64 + Math.sin(x * 0.08 + 2) * 3, GREEN, tufts);
+      b.rect(31, 17, 49, 44, CREAM, bricks).each((x, y) => x >= 16 && x <= 64 && y >= (x % 8 < 4 ? 34 : 38) && y <= 69, CREAM, bricks).rect(9, 25, 22, 70, CREAM, bricks).rect(58, 25, 71, 70, CREAM, bricks)
+        .shape([[15.5, 9], [25, 25.5], [6, 25.5]], RED, ball(14, 18, 10)).shape([[64.5, 9], [74, 25.5], [55, 25.5]], RED, ball(63, 18, 10)).shape([[40, 3], [52, 17.5], [28, 17.5]], PURPLE, ball(38, 12, 11))
+        .rect(15, 4, 15, 9, BROWN).rect(64, 4, 64, 9, BROWN).shape([[16, 3], [23, 5.5], [16, 8]], YELLOW).shape([[65, 3], [72, 5.5], [65, 8]], YELLOW)
+        .rect(34, 54, 46, 69, BROWN, x => (x % 4 === 0 ? -0.8 : 0.3)).oval(40, 54, 6.6, 6, BROWN);
+      for (const [x, y] of [[15.5, 34], [64.5, 34], [15.5, 50], [64.5, 50], [40, 27]]) b.oval(x, y, 2.3, 3.6, BROWN, () => -0.8);
+      return b;
+    } },
   ];
 
   function random(seed) { // small repeatable random number generator
@@ -175,7 +230,15 @@
       const lock = wantLock && i > 7 ? Math.floor(i * 0.6) : 0;
       columns[i % def.columns].push({ id: i, ...b, hidden: b.hidden && !lock, lock });
     });
-    return { name: def.name, slots: def.slots, grid, columns };
+    // Rope together side-by-side buckets, never the first row and never a padlocked or "?" one.
+    if (def.roped) for (let row = 1; row < columns[0].length; row++) for (let c = 0; c < def.columns - 1; c++) {
+      const a = columns[c][row], b = columns[c + 1][row];
+      if (!a || !b || a.lock || b.lock || a.hidden || b.hidden || a.rope || rnd() >= def.roped) continue;
+      a.rope = b.rope = a.id + 1; a.mate = c + 1; b.mate = c;
+    }
+    const ice = (def.ice || []).map(([x0, y0, x1, y1, melt]) => ({ x0, y0, x1, y1, melt }));
+    for (const b of ice) for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) grid[y * N + x] |= 128;
+    return { name: def.name, slots: def.slots, grid, columns, ice };
   }
 
   const api = { defs, build, random };

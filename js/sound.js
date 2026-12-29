@@ -28,6 +28,7 @@
     drop() { note(330, 0, 0.13, 0.22, 'sine', 170); },
     fill(run) { const n = NOTES[Math.min(NOTES.length - 1, run + 2)]; note(n, 0, 0.7, 0.18, 'triangle'); note(n * 2, 0.03, 0.5, 0.06); },
     unlock() { note(880, 0, 0.12, 0.1, 'triangle'); note(1174.7, 0.09, 0.3, 0.1, 'triangle'); },
+    melt() { [1568, 1318.5, 1760].forEach((f, i) => note(f, i * 0.07, 0.45, 0.07, 'triangle')); },
     no() { note(150, 0, 0.14, 0.18); },
     stuck() { note(294, 0, 0.4, 0.14); note(220, 0.22, 0.7, 0.14); },
     win() { [0, 2, 3, 5, 7, 8, 9].forEach((n, i) => note(NOTES[n], i * 0.13, 1.1, 0.16, 'triangle')); },

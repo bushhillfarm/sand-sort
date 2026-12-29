@@ -47,7 +47,7 @@
     SHADES = {};
     for (const [c, { rgb }] of Object.entries(COLOURS)) SHADES[c] = [1, 0.78].map(p => [0, 1, 2, 3, 4, 5, 6, 7].map(l => tint(rgb, p * (0.83 + l * 0.055))));
   }
-  const shade = (colour, x, y, grain) => SHADES[colour][patterns && COLOURS[colour].pat(x, y) ? 1 : 0][grain >> 4];
+  const shade = (colour, x, y, grain) => SHADES[colour][patterns && COLOURS[colour].pat(x, y) ? 1 : 0][(grain >> 4) & 7];
   function paintSand(target, img, grid) {
     for (let i = 0; i < grid.length; i++) {
       const g = grid[i], o = i * 4;
@@ -73,7 +73,7 @@
     history = []; reset(); store.set('last', i);
     $('title').innerHTML = ''; $('title').append(level.name);
     const small = document.createElement('small'); small.textContent = `Picture ${i + 1} of ${L.defs.length}`; $('title').append(small);
-    makeTaps(); refresh(); fit(); intro = calm.matches ? 1 : 0;
+    makeTaps(); refresh(); fit(); intro = calm.matches ? 1 : 0; explain();
   }
   function reset() { flying = {}; slide = game.columns.map(() => 0); grains = []; pops = []; sparks = []; floats = []; shake = []; ended = false; intro = 1; finale = 0; run = 0; lastFill = -999; Sound.sand(0); }
   function tap(col) {
@@ -81,18 +81,20 @@
     Sound.wake(); intro = 1;
     const wait = E.locked(game, game.columns[col][0]);
     if (wait) { say(`Padlocked. Fill ${wait} more bucket${wait > 1 ? 's' : ''} to open it.`); shake[col] = 1; Sound.no(); return; }
-    if (game.slots.every(Boolean)) { say('The belt is full. Wait for a bucket to fill up.'); full = 60; shake[col] = 1; Sound.no(); return; }
+    const need = E.going(game, col).length, space = E.free(game);
+    const refuse = (words, short) => { say(words); note = short; full = 90; shake[col] = 1; Sound.no(); };
+    if (!need) return refuse('Roped to a bucket that is not at the front yet. Clear the way to its partner first.', 'Partner not ready');
+    if (space < need) return refuse(need > 1 && space ? 'Roped buckets need two free spaces.' : 'The belt is full. Wait for a bucket to fill up.', need > 1 && space ? 'Needs 2 spaces' : 'Belt full');
     history.push(E.clone(game)); if (history.length > UNDO_MAX) history.shift();
-    const slot = E.release(game, col);
-    flying[slot] = { x: colX(col), y: QUEUE + ROW / 2 };
-    slide[col] = 1; Sound.drop();
+    for (const { col: c, slot } of E.release(game, col)) { flying[slot] = { x: colX(c), y: QUEUE + ROW / 2 }; slide[c] = 1; }
+    Sound.drop();
     refresh();
   }
   function undo() {
     if (!history.length) return;
     game = history.pop(); reset(); refresh();
   }
-  let full = 0;
+  let full = 0, note = '';
   const say = t => { $('say').textContent = t; };
 
   const colWidth = () => Math.min(20, (WIDE - 8) / game.columns.length);
@@ -111,7 +113,7 @@
     $('undo').disabled = !history.length;
     [...$('taps').children].forEach((b, c) => {
       const q = game.columns[c]; b.disabled = !q.length;
-      b.setAttribute('aria-label', q.length ? `Column ${c + 1}: ${COLOURS[q[0].colour].name} bucket, holds ${q[0].need} grains, ${q.length - 1} behind it${E.locked(game, q[0]) ? `, padlocked until ${E.locked(game, q[0])} more are filled` : ''}` : `Column ${c + 1}: empty`);
+      b.setAttribute('aria-label', q.length ? `Column ${c + 1}: ${COLOURS[q[0].colour].name} bucket, holds ${q[0].need} grains, ${q.length - 1} behind it${E.locked(game, q[0]) ? `, padlocked until ${E.locked(game, q[0])} more are filled` : ''}${q[0].rope ? `, roped to column ${q[0].mate + 1}` : ''}` : `Column ${c + 1}: empty`);
     });
   }
 
@@ -190,6 +192,17 @@
     }
     return poured;
   }
+  function drawIce(b) {
+    const x = PX + b.x0, y = PY + b.y0, w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1;
+    ctx.fillStyle = 'rgba(214,243,255,.5)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(x, y + h * 0.55); ctx.lineTo(x + w * 0.55, y); ctx.lineTo(x + w * 0.8, y); ctx.lineTo(x, y + h * 0.8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 0.45; ctx.beginPath(); // cracks
+    ctx.moveTo(x + w, y + h * 0.3); ctx.lineTo(x + w * 0.78, y + h * 0.36); ctx.lineTo(x + w * 0.7, y + h * 0.2); ctx.moveTo(x + w * 0.2, y + h); ctx.lineTo(x + w * 0.28, y + h * 0.82); ctx.lineTo(x + w * 0.16, y + h * 0.74); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#f2fcff'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.lineWidth = 0.4; ctx.strokeStyle = '#2d6c8f'; ctx.strokeRect(x, y, w, h);
+    ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, 3.9, 0, 7); ctx.fillStyle = '#17506f'; ctx.fill(); ctx.lineWidth = 0.6; ctx.strokeStyle = '#f2fcff'; ctx.stroke();
+    text(b.melt - game.done, x + w / 2, y + h / 2 + 0.2, 4.6, '#fff');
+  }
+
   function draw() {
     ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, WIDE, TALL);
@@ -201,6 +214,7 @@
       const age = (clock / 70 + i / 12 * 5) % 5, turn = Math.floor(clock / 350 + i / 12), q = (i * 1597 + turn * 2713 + i * turn * 331) % (E.W * E.H);
       if (age < 1 && image.data[q * 4 + 3]) star(PX + q % E.W + 0.5, PY + Math.floor(q / E.W) + 0.5, 2.6 * Math.sin(age * Math.PI), '#fffbe8', 0.9 * Math.sin(age * Math.PI));
     }
+    if (intro >= 1 && !finale) for (const b of game.ice) if (!b.open) drawIce(b);
     ctx.fillStyle = glass; ctx.fillRect(PX, PY, E.W, E.H);
 
     beltPath(); ctx.lineWidth = 7.6; ctx.strokeStyle = '#0f1a23'; ctx.stroke();
@@ -219,7 +233,7 @@
       const [x, y] = beltPoint(E.slotPos(game, i));
       ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fillStyle = 'rgba(12,22,30,.45)'; ctx.fill(); ctx.lineWidth = 0.7; ctx.strokeStyle = '#d5e2ea'; ctx.stroke();
     });
-    text(full ? 'Belt full' : `${used} of ${game.slots.length} spaces used`, WIDE / 2, TOP + E.R, 4, used === game.slots.length ? '#ffd166' : '#d5e2ea');
+    text(full ? note : `${used} of ${game.slots.length} spaces used`, WIDE / 2, TOP + E.R, 4, used === game.slots.length ? '#ffd166' : '#d5e2ea');
 
     game.columns.forEach((q, c) => { // waiting buckets
       const more = q.length > ROWS;
@@ -227,6 +241,15 @@
         bucket(q[r], colX(c) + (r ? 0 : Math.sin((shake[c] || 0) * 18) * (shake[c] || 0) * 1.6), QUEUE + ROW / 2 + (r + slide[c]) * ROW, { front: r === 0, secret: q[r].hidden && r > 0, scale: r ? 0.92 : 1.12, lock: E.locked(game, q[r]), handle: true });
       if (more) text(`+${q.length - ROWS + 1}`, colX(c), QUEUE + ROW * (ROWS - 0.5), 5, '#d5e2ea');
     });
+    game.columns.forEach((q, c) => q.slice(0, ROWS - 1).forEach((b, r) => { // ropes between tied buckets
+      if (!b.rope || b.mate < c) return;
+      const r2 = game.columns[b.mate].findIndex(m => m.rope === b.rope); if (r2 < 0) return;
+      const at = (col, row) => [colX(col), QUEUE + ROW / 2 + (row + slide[col]) * ROW - 1.4], [x1, y1] = at(c, r), [x2, y2] = r2 < ROWS - 1 ? at(b.mate, r2) : [colX(b.mate) - 7, QUEUE + ROW * (ROWS - 0.6)];
+      const line = () => { ctx.beginPath(); ctx.moveTo(x1 + 4.6, y1); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + 3.4, x2 - 4.6, y2); ctx.stroke(); };
+      ctx.lineCap = 'round'; ctx.lineWidth = 2.3; ctx.strokeStyle = '#4a2f12'; line(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#e6bd78'; line();
+      ctx.setLineDash([0.5, 1.3]); ctx.strokeStyle = '#9a6a2c'; line(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+      for (const [x, y] of [[x1 + 4.4, y1], [x2 - 4.4, y2]]) { ctx.beginPath(); ctx.arc(x, y, 1.5, 0, 7); ctx.fillStyle = '#e6bd78'; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = '#4a2f12'; ctx.stroke(); }
+    }));
 
     for (const g of grains) { ctx.fillStyle = g.c; ctx.fillRect(g.x, g.y, 1.1, 1.1); }
     game.slots.forEach((b, i) => {
@@ -260,7 +283,7 @@
   function tick() { // one step of the game itself; how many of these happen a second depends on the speed button
     const shut = game.columns.map(q => q.length && E.locked(game, q[0]));
     E.step(game);
-    for (const t of game.taken) grains.push({ x: PX + t.x, y: PY + E.H, v: between(0.2, 0.6), to: beltPoint(E.slotPos(game, t.slot))[0], c: css(SHADES[E.colourOf(t.grain)][0][t.grain >> 4]) });
+    for (const t of game.taken) grains.push({ x: PX + t.x, y: PY + E.H, v: between(0.2, 0.6), to: beltPoint(E.slotPos(game, t.slot))[0], c: css(SHADES[E.colourOf(t.grain)][0][(t.grain >> 4) & 7]) });
     for (const f of game.filled) {
       const [x, y] = beltPoint(E.slotPos(game, f.slot)), rgb = COLOURS[f.bucket.colour].rgb;
       pops.push({ b: f.bucket, x, y, t: 1 }); burst(x, y, [css(rgb), css(tint(rgb, 1.25)), '#fff3c9'], 26, 0.9);
@@ -268,9 +291,16 @@
       if (run) floats.push({ words: ['', 'Double!', 'Triple!', 'Brilliant!'][Math.min(3, run)], t: 1 });
       Sound.fill(run);
     }
+    if (game.thawed.length) thaw();
     if (game.filled.length) {
       refresh();
       game.columns.forEach((q, c) => { if (shut[c] && !E.locked(game, q[0])) { burst(colX(c), QUEUE + ROW / 2, ['#f2b632', '#ffe3a1'], 18, 0.7); Sound.unlock(); say('A padlock has opened.'); } });
+    }
+  }
+  function thaw() {
+    for (const b of game.thawed) {
+      for (let i = 0; i < 3; i++) burst(PX + between(b.x0, b.x1), PY + between(b.y0, b.y1), ['#e6f8ff', '#a9def2', '#ffffff'], 16, 0.8);
+      Sound.melt(); say('Some ice has melted.');
     }
   }
   function effects() { // 60 times a second whatever the speed
@@ -322,6 +352,22 @@
     $('patterns').checked = patterns; $('levels').showModal();
   }
 
+  // A short explanation the first time each obstacle turns up.
+  const TIPS = {
+    hidden: ['Mystery buckets', 'A bucket marked “?” keeps its colour secret until it reaches the front.', b => b.hidden],
+    lock: ['Padlocked buckets', 'The number is how many more buckets you need to fill before the padlock opens.', b => b.lock],
+    rope: ['Roped buckets', 'Two buckets tied together go onto the belt together, so you need two free spaces. Both must be at the front.', b => b.rope],
+    ice: ['Ice', 'Frozen sand can’t fall or be collected. The number is how many more buckets you need to fill before it melts.'],
+  };
+  function explain() {
+    const seen = store.get('tips', []), all = level.columns.flat();
+    const fresh = Object.keys(TIPS).filter(k => !seen.includes(k) && (k === 'ice' ? level.ice.length : all.some(TIPS[k][2])));
+    if (!fresh.length) return;
+    store.set('tips', [...seen, ...fresh]);
+    $('tipText').replaceChildren(...fresh.map(k => { const p = document.createElement('p'), b = document.createElement('strong'); b.textContent = TIPS[k][0]; p.append(b, document.createElement('br'), TIPS[k][1]); return p; }));
+    $('tip').showModal();
+  }
+
   let scale = 1;
   function fit() {
     const box = $('main').getBoundingClientRect(), k = Math.min(box.width / WIDE, box.height / TALL), dpr = Math.min(3, devicePixelRatio || 1);
@@ -360,6 +406,7 @@
   $('undo').onclick = undo;
   $('restart').onclick = () => start(index);
   $('menu').onclick = showLevels;
+  $('closeTip').onclick = () => $('tip').close();
   $('closeLevels').onclick = () => $('levels').close();
   $('levels').addEventListener('close', () => { if (game.status !== 'playing') ended = false; });
   $('end').addEventListener('cancel', e => e.preventDefault());
