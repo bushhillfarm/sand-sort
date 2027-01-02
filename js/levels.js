@@ -495,6 +495,212 @@
       b.oval(48, 108, 7, 6, CREAM, ball(46, 105, 7)).oval(48, 99, 4.6, 4.4, CREAM).rect(45, 91, 51, 95, MIDNIGHT).rect(43, 95, 53, 96, MIDNIGHT).shape([[48, 99], [55, 100.5], [48, 101.5]], ORANGE).oval(46.5, 98, 0.9, 0.9, MIDNIGHT).line(44, 103, 52, 103, 1.2, RED);
       return b;
     } },
+    // ---- Added 2 January 2027: the second trail (see `trails` below) ----
+    { name: 'Strawberry', slots: 7, columns: 4, mix: 16, seed: 3, mood: 'butterflies', sky: ['#17404a', '#4d8a6a'], paint: () => {
+      const b = board(SKY, fade(0, 78)).each((x, y) => y >= 20 && y <= 72 && Math.abs(x - 40) <= 27 * Math.sqrt(Math.max(0, 1 - ((y - 32) / (y < 32 ? 15 : 41)) ** 2)), RED, ball(36, 36, 30));
+      for (let r = 0; r < 5; r++) for (let c = -2; c <= 2; c++) { const x = 40 + c * 10 + (r % 2 ? 5 : 0), y = 32 + r * 8; if (Math.abs(x - 40) < 24 - r * 4.4) b.oval(x, y, 1.3, 1.9, YELLOW, () => 0.7); }
+      return b.line(40, 20, 44, 5, 1.8, GREEN).shape([[40, 14], [52, 12], [66, 20], [56, 22], [52, 30], [44, 24], [40, 33], [35, 24], [27, 30], [24, 22], [14, 20], [28, 12]], GREEN, (x, y) => (Math.abs(x - 40) % 6 < 2 ? -0.5 : 0.4)).each(lawn(74), GREEN, tufts);
+    } },
+    { name: 'Pumpkin', slots: 6, columns: 4, mix: 12, seed: 2, mood: 'leaves', sky: ['#2c2140', '#8a4a35'], paint: () => {
+      const b = board(PURPLE, fade(0, 66, -0.8, 0.8)).oval(62, 15, 9, 9, YELLOW).each((x, y) => y >= 64 + Math.sin(x * 0.1) * 2, BROWN, (x, y) => Math.sin(x * 0.7 + y) * 0.6);
+      for (const [x, r] of [[20, 14], [60, 14], [29, 16], [51, 16], [40, 15]]) b.oval(x, 48, r, 21, ORANGE, (p, q) => 0.8 - Math.abs(p - x + 2) / r * 1.5 - (q - 30) / 70);
+      return b.shape([[36, 29], [37, 18], [32, 12], [37, 10], [43, 18], [45, 29]], GREEN, tube(40, 5)).line(44, 25, 56, 20, 1, GREEN).line(56, 20, 60, 25, 1, GREEN).oval(64, 30, 7, 4.5, GREEN).oval(9, 70, 5, 3, RED).oval(71, 73, 5, 3, RED);
+    } },
+    { name: 'Kite', slots: 8, columns: 4, mix: 12, seed: 4, mood: 'motes', sky: ['#1b466b', '#5b93a5'], paint: () => {
+      const b = board(SKY, fade(0, 72)).cloud(14, 20, 1.2).cloud(68, 50, 1.1);
+      b.shape([[46, 4], [68, 24], [46, 24]], YELLOW, fade(4, 24, 0.9, 0)).shape([[46, 4], [46, 24], [26, 24]], RED, fade(4, 24, 0.9, 0)).shape([[26, 24], [46, 24], [46, 54]], BLUE, fade(24, 54, 0.8, -0.4)).shape([[46, 24], [68, 24], [46, 54]], GREEN, fade(24, 54, 0.8, -0.4));
+      for (let i = 0; i < 30; i++) { const t = i / 29; b.oval(46 - t * 39, 54 + t * 8 + Math.sin(t * 9) * 4, 0.9, 0.9, BROWN); }
+      for (const t of [0.25, 0.55, 0.85]) { const x = 46 - t * 39, y = 54 + t * 8 + Math.sin(t * 9) * 4; b.shape([[x, y], [x - 5, y - 3], [x - 5, y + 3]], PINK).shape([[x, y], [x + 5, y - 3], [x + 5, y + 3]], PINK); }
+      return b.each((x, y) => y >= 71 + Math.sin(x * 0.09 + 1) * 3, GREEN, tufts);
+    } },
+    { name: 'Snail', slots: 7, columns: 4, mix: 7, seed: 2, order: '444a8144842a4a87a8a22a7aa27aa2a27aaaa28aa7aa', mood: 'fireflies', sky: ['#163b3a', '#4c7a4c'], paint: () => {
+      const spiral = (x, y) => { const d = Math.hypot(x - 36, y - 40), a = Math.atan2(y - 40, x - 36); return ((d - a * 1.6 + 20) % 10 + 10) % 10 < 4; };
+      const b = board(SKY, fade(0, 70)).each((x, y) => y >= 56 && y <= 67 && x >= 8 + (67 - y) * 0.8 && x <= 66, CREAM, fade(56, 67, 0.7, -0.5)).line(62, 61, 66, 40, 5.4, CREAM).oval(67, 37, 7, 6.4, CREAM)
+        .line(65, 33, 61, 22, 1, CREAM).line(69, 33, 74, 23, 1, CREAM).oval(61, 21, 2.2, 2.2, BROWN).oval(74, 22, 2.2, 2.2, BROWN).line(68, 40, 72, 39, 0.7, RED)
+        .oval(36, 40, 24, 22, ORANGE).each((x, y) => ((x - 36) / 24) ** 2 + ((y - 40) / 22) ** 2 <= 1 && spiral(x, y), BROWN, ball(34, 36, 24));
+      return b.each(lawn(67), GREEN, tufts).line(10, 76, 10, 66, 0.9, CREAM).oval(10, 65, 4.5, 3, RED);
+    } },
+    { name: 'Crab', slots: 8, columns: 4, mix: 7, seed: 4, order: '3331331933313131b313b2113ba1abba1abaaaaaba58a1b', mood: 'bubbles', sky: ['#0f3b5c', '#4f97a0'], paint: () => {
+      const b = board(SKY, fade(0, 30)).each((x, y) => y >= 20 + Math.sin(x * 0.2), TEAL, waves).each((x, y) => y >= 40 + Math.sin(x * 0.11) * 2, YELLOW, (x, y) => Math.sin(x * 0.3 + y * 1.1) * 0.6);
+      for (const s of [-1, 1]) { const X = d => 40 + s * d;
+        for (const [d, y] of [[30, 66], [26, 71], [21, 74]]) b.line(X(13), 56, X(d), y - 7, 1.5, RED).line(X(d), y - 7, X(d + 2), y, 1.3, RED);
+        b.line(X(17), 50, X(28), 38, 2.4, RED).oval(X(29), 30, 8, 9, RED).shape([[X(29), 31], [X(25), 18], [X(34), 18]], TEAL, waves).line(X(7), 42, X(8), 32, 1.2, RED).oval(X(8), 30, 3.6, 3.8, CREAM).oval(X(7.4), 30, 1.6, 2, BLUE, () => -1); }
+      b.oval(40, 53, 20, 13, RED, ball(36, 48, 17)).oval(33, 48, 2, 1.5, ORANGE).oval(47, 48, 2, 1.5, ORANGE).oval(40, 45, 2.2, 1.5, ORANGE);
+      return b.each((x, y) => Math.abs(Math.hypot(x - 40, y - 52) - 7) < 0.9 && y > 55, CREAM).oval(68, 74, 4, 2.6, PINK).oval(10, 54, 3, 2, PINK);
+    } },
+    { name: 'Rainy day', slots: 8, columns: 4, mix: 9, seed: 1, hidden: 0.1, order: '55aaa85aaaa5aaa7aaaa313aa1aaa3aa1aaa3aa1a31a', mood: 'bubbles', sky: ['#1f2b45', '#56708a'], paint: () => {
+      const b = board(SKY, fade(0, 70, -0.9, 0.4)); for (let i = 0; i < 26; i++) { const x = (i * 29) % 80, y = (i * 47) % 66; b.line(x, y, x - 1.5, y + 4, 0.6, BLUE, () => 0.5); }
+      const dome = (x, y) => y <= 42 - 2.6 * Math.abs(Math.sin((x - 8) / 64 * Math.PI * 4)) && ((x - 40) / 32) ** 2 + ((y - 42) / 30) ** 2 <= 1;
+      [RED, YELLOW, RED, YELLOW].forEach((c, i) => b.each((x, y) => dome(x, y) && Math.min(3, Math.floor((Math.asin(Math.max(-1, Math.min(1, (x - 40) / (32 * Math.sqrt(Math.max(0.01, 1 - ((y - 42) / 30) ** 2)))))) / Math.PI + 0.5) * 4)) === i, c, ball(36, 30, 32)));
+      return b.line(40, 12, 40, 7, 1, BROWN).line(40, 41, 40, 65, 1.2, BROWN).each((x, y) => y >= 64 && Math.abs(Math.hypot(x - 44, y - 64) - 4.4) < 1.3, BROWN).each((x, y) => y >= 72 + Math.sin(x * 0.3), BLUE, waves).oval(20, 76, 11, 1.2, CREAM).oval(60, 75, 9, 1.2, CREAM);
+    } },
+    { name: 'Panda', slots: 7, columns: 4, mix: 9, seed: 2, hidden: 0.1, order: '8c4bc48ccbc84b4389bc48884bc8748b844c8b4484bc4', mood: 'leaves', sky: ['#17423c', '#5a8a55'], paint: () => {
+      const b = board(GREEN, fade(0, 80, -0.6, 0.5)); for (const x of [6, 17, 64, 75]) b.rect(x - 2, 0, x + 2, 79, TEAL, (p, q) => ((q + x) % 15 === 0 ? -1 : 0.6 - Math.abs(p - x + 1) * 0.4));
+      b.oval(40, 68, 25, 20, MIDNIGHT).oval(40, 71, 15, 15, CREAM).oval(21, 15, 8, 8, MIDNIGHT).oval(59, 15, 8, 8, MIDNIGHT).oval(40, 32, 25, 22, CREAM);
+      for (const s of [-1, 1]) b.each((x, y) => { const p = x - 40 - s * 11, q = y - 31, u = p * 0.8 + s * q * 0.6, v = -s * p * 0.6 + q * 0.8; return (u / 5) ** 2 + (v / 7.4) ** 2 <= 1; }, MIDNIGHT).oval(40 + s * 10, 30, 2.5, 2.7, CREAM).oval(40 + s * 9.5, 30, 1.3, 1.6, BROWN, () => -1).oval(40 + s * 18, 40, 3.4, 2.2, PINK);
+      b.oval(40, 40, 3.4, 2.3, MIDNIGHT).line(40, 42, 40, 46, 0.6, MIDNIGHT).line(40, 46, 35, 44.5, 0.7, MIDNIGHT).line(40, 46, 45, 44.5, 0.7, MIDNIGHT);
+      return b.line(26, 74, 60, 58, 1.5, YELLOW, x => (x % 8 === 0 ? -0.8 : 0.4)).oval(28, 70, 6.5, 6, MIDNIGHT).oval(52, 64, 6.5, 6, MIDNIGHT).shape([[60, 58], [72, 50], [66, 60]], YELLOW);
+    } },
+    { name: 'Hedgehog', slots: 7, columns: 4, mix: 16, seed: 2, locked: 0.1, mood: 'leaves', sky: ['#2e2a3c', '#8c5d3c'], paint: () => {
+      const b = board(ORANGE, fade(0, 70, -0.4, 0.9)).oval(66, 14, 8, 8, YELLOW).each((x, y) => y >= 64 + Math.sin(x * 0.13) * 1.5, GREEN, tufts);
+      b.each((x, y) => { const a = Math.atan2(y - 52, x - 34), d = Math.hypot((x - 34) / 1.12, y - 52); return y <= 66 && d <= 25 + 3.5 * Math.abs(Math.sin(a * 14)); }, BROWN, (x, y) => Math.sin(Math.atan2(y - 60, x - 40) * 26 + Math.hypot(x - 40, y - 60) * 0.35) * 0.9);
+      b.each((x, y) => x >= 46 && y <= 67 && ((x - 50) / 23) ** 2 + ((y - 57) / 11) ** 2 <= 1, CREAM, ball(52, 52, 14)).oval(73, 56, 2.8, 2.6, MIDNIGHT).oval(59, 52, 1.9, 2.2, MIDNIGHT, () => -1).oval(47, 46, 4.4, 4.8, CREAM).oval(47, 46.5, 2.4, 2.8, PINK).oval(62, 60, 3, 1.8, PINK);
+      for (const x of [22, 34, 50, 60]) b.oval(x, 67.5, 4, 2, CREAM);
+      for (const [x, y, c] of [[22, 30, RED], [40, 24, YELLOW], [10, 72, RED], [44, 75, YELLOW], [70, 73, RED]]) b.shape([[x - 5, y], [x, y - 3.5], [x + 6, y], [x, y + 3.5]], c, (p, q) => (q === y ? -0.8 : 0.3));
+      return b;
+    } },
+    { name: 'Elephant', slots: 7, columns: 5, mix: 7, seed: 2, hidden: 0.12, order: '4449a984a7499a9aa9aa195aa9ca99999959399a99139', mood: 'butterflies', sky: ['#3a2c55', '#a3655a'], paint: () => {
+      const b = board(PINK, fade(0, 68)).oval(14, 15, 9, 9, YELLOW).each(lawn(68), GREEN, tufts).oval(32, 42, 24, 18, SKY, ball(30, 34, 24));
+      for (const x of [15, 28, 41]) b.rect(x, 50, x + 9, 71, SKY, tube(x + 4.5, 5)).rect(x + 1, 69, x + 8, 71, CREAM);
+      b.line(9, 38, 4, 54, 1, SKY).oval(4, 55, 1.8, 2.6, BROWN).oval(58, 32, 15, 15, SKY, ball(54, 26, 16)).line(68, 36, 72, 54, 4.6, SKY, (x, y) => (y % 5 === 0 ? -0.8 : 0.2)).line(72, 54, 77, 50, 3.2, SKY).shape([[61, 44], [66, 44], [70, 52]], CREAM);
+      b.oval(48, 33, 11, 14, BLUE, ball(46, 28, 14)).oval(49, 34, 7, 9.5, PINK).oval(64, 29, 2, 2.3, MIDNIGHT, () => -1).oval(64.6, 28.2, 0.8, 0.8, CREAM);
+      return b.each((x, y) => y >= 24 && y <= 46 && x >= 18 && x <= 34 && ((x - 32) / 24) ** 2 + ((y - 42) / 18) ** 2 <= 1, RED, x => (x % 5 ? 0.2 : -0.5)).each((x, y) => y >= 43 && y <= 46 && x >= 18 && x <= 34, YELLOW);
+    } },
+    { name: 'Seahorse', slots: 8, columns: 5, mix: 8, seed: 2, hidden: 0.12, ice: [[5, 8, 19, 22, 10]], mood: 'bubbles', sky: ['#0b2a50', '#23808a'], paint: () => {
+      const ribs = (x, y) => (y % 5 < 2 ? -0.7 : 0.5), b = board(TEAL, (x, y) => 0.8 - y / 46 + Math.sin((x - y * 0.5) * 0.24) * 0.25);
+      b.shape([[28, 36], [14, 34], [17, 46], [28, 50]], PINK, (x, y) => Math.sin(y * 1.2 + x * 0.3) * 0.7).oval(38, 42, 12, 15, YELLOW, ribs).line(41, 32, 42, 20, 7.5, YELLOW, ribs).oval(43, 18, 10, 9, YELLOW).line(50, 20, 66, 24, 3, YELLOW);
+      for (let i = 0; i < 46; i++) { const t = i / 45, a = (t - 0.25) / 0.75 * 6.6, r = 8.5 - a * 1.05, w = 5.6 - t * 4.2; t < 0.25 ? b.oval(38 - t * 14, 53 + t * 36, w, w, YELLOW, ribs) : b.oval(43 - Math.cos(a) * r, 62 + Math.sin(a) * r, w, w, YELLOW, ribs); }
+      b.shape([[36, 12], [34, 2], [40, 7], [44, 1], [46, 7], [52, 4], [50, 12]], ORANGE).oval(41, 43, 6, 11, ORANGE, ribs).oval(46, 16, 2.7, 2.9, CREAM).oval(46.6, 16, 1.5, 1.8, MIDNIGHT, () => -1);
+      for (const [x, h] of [[8, 24], [14, 16], [66, 20], [73, 30]]) b.each((p, q) => q >= 74 - h && Math.abs(p - x - Math.sin(q * 0.35) * 2) < 1.7, GREEN, (p, q) => Math.sin(q) * 0.5);
+      return b.oval(64, 12, 2, 2, CREAM).oval(70, 5, 1.5, 1.5, CREAM).each((x, y) => y >= 73 + Math.sin(x * 0.16) * 1.5, CREAM, (x, y) => Math.sin(x * 0.4 + y * 1.4) * 0.6);
+    } },
+    { name: 'Dragonfly', slots: 7, columns: 5, mix: 9, seed: 4, roped: 0.12, order: 'bbb49b4bb48bb4444644444654a444644a444a44615a4', mood: 'fireflies', sky: ['#14353f', '#4f8f6a'], paint: () => {
+      const wing = (b, x, y, a, len, w, c) => { const p = Math.cos(a), q = Math.sin(a); return b.each((m, n) => { const u = (m - x) * p + (n - y) * q, v = -(m - x) * q + (n - y) * p; return u > 0 && u < len && Math.abs(v) < w * Math.sin(Math.PI * (u / len) ** 0.6); }, c, (m, n) => { const u = (m - x) * p + (n - y) * q, v = -(m - x) * q + (n - y) * p; return Math.round(u) % 6 === 0 || Math.round(v) === 0 ? -0.7 : 0.6; }); };
+      const b = board(GREEN, fade(0, 60, -0.8, 0.7)).each((x, y) => y >= 60 + Math.sin(x * 0.2), TEAL, waves);
+      for (const [x, y] of [[13, 68], [66, 71]]) b.oval(x, y, 11, 4, GREEN, (p, q) => (p > x && Math.abs(q - y) < 1 ? -1 : 0.3)).oval(x - 2, y - 4, 4, 3.4, PINK).oval(x - 2, y - 5, 2, 2, CREAM);
+      wing(b, 40, 25, -0.28, 37, 7, SKY); wing(b, 40, 25, Math.PI + 0.28, 37, 7, SKY); wing(b, 40, 29, 0.3, 32, 7.5, PURPLE); wing(b, 40, 29, Math.PI - 0.3, 32, 7.5, PURPLE);
+      return b.line(40, 30, 40, 62, 2.4, BLUE, (x, y) => (y % 5 < 2 ? -0.8 : 0.7)).oval(40, 26, 4.6, 7, BLUE).oval(40, 16, 4, 3.4, BLUE).oval(36.5, 14.5, 3, 3, RED).oval(43.5, 14.5, 3, 3, RED);
+    } },
+    { name: 'Dinosaur', slots: 9, columns: 5, mix: 5, seed: 1, hidden: 0.15, mood: 'leaves', sky: ['#3b2440', '#b0603f'], paint: () => {
+      const b = board(YELLOW, fade(0, 64, -0.5, 0.9)).shape([[46, 60], [60, 24], [68, 24], [80, 52], [80, 62]], BROWN, (x) => (x > 64 ? -0.5 : 0.4)).shape([[60, 24], [68, 24], [71, 32], [66, 30], [63, 34], [58, 30]], RED).oval(66, 15, 7, 5, CREAM).oval(72, 8, 6, 4, CREAM)
+        .each(lawn(64), GREEN, tufts);
+      b.shape([[18, 56], [2, 62], [1, 66], [24, 66]], TEAL).oval(32, 52, 20, 13, TEAL, ball(30, 46, 18)).line(44, 46, 48, 20, 5, TEAL, (x, y) => 0.5 - (x - 42) / 9).oval(52, 16, 9, 6.4, TEAL);
+      for (const x of [18, 28, 37, 46]) b.rect(x, 55, x + 6, 72, TEAL, tube(x + 3, 4));
+      for (const [x, y] of [[8, 58], [15, 50], [23, 41], [32, 37], [39, 34], [41, 25], [43, 15]]) b.shape([[x - 3, y + 3], [x, y - 4], [x + 4, y + 2]], ORANGE);
+      return b.oval(55, 14, 1.7, 1.9, MIDNIGHT, () => -1).line(54, 19, 60, 18, 0.6, MIDNIGHT).oval(26, 47, 2.4, 2, GREEN).oval(34, 45, 2, 1.7, GREEN).oval(20, 52, 2, 1.7, GREEN).line(74, 66, 74, 46, 1.4, BROWN).oval(74, 45, 6, 5, GREEN);
+    } },
+    { name: 'Submarine', slots: 9, columns: 6, mix: 9, seed: 2, hidden: 0.12, locked: 0.08, mood: 'bubbles', sky: ['#0a2444', '#1f6a86'], paint: () => {
+      const b = board(BLUE, (x, y) => 0.9 - y / 40 + Math.sin((x + y * 0.6) * 0.2) * 0.2).each((x, y) => y >= 66 + Math.sin(x * 0.14) * 3, MIDNIGHT, (x, y) => Math.sin(x * 0.5 + y) * 0.5);
+      b.shape([[60, 40], [79, 48], [79, 24], [60, 32]], YELLOW, () => 0.5).rect(28, 16, 48, 28, YELLOW, tube(38, 11)).rect(40, 5, 43, 16, RED, tube(41, 2)).rect(32, 5, 43, 8, RED).rect(30, 5, 32, 9, SKY)
+        .oval(38, 38, 31, 16, YELLOW, ball(34, 28, 20)).each((x, y) => y >= 45 && ((x - 38) / 31) ** 2 + ((y - 38) / 16) ** 2 <= 1, ORANGE, () => -0.1);
+      for (const x of [20, 37, 54]) b.oval(x, 36, 6.4, 6.4, RED).oval(x, 36, 4.5, 4.5, SKY).oval(x - 1.5, 34.4, 1.2, 1.2, CREAM);
+      b.rect(74, 27, 77, 45, RED, (x, y) => (y % 4 ? 0.4 : -0.8));
+      for (const [x, y, r] of [[30, 2, 1.6], [66, 14, 2.4], [72, 7, 1.7], [60, 5, 1.3], [8, 14, 2]]) b.oval(x, y, r, r, CREAM);
+      return b.oval(15, 64, 6, 3.4, PINK).shape([[20, 64], [25, 60], [25, 68]], PINK).oval(12, 63.5, 0.8, 0.8, MIDNIGHT).line(58, 78, 58, 64, 1.5, GREEN).line(64, 78, 66, 60, 1.5, GREEN).line(70, 78, 69, 66, 1.5, GREEN);
+    } },
+    { name: 'Poppies', slots: 8, columns: 5, mix: 12, seed: 4, roped: 0.1, hidden: 0.08, mood: 'petals', sky: ['#24466b', '#7fa08a'], paint: () => {
+      const b = board(SKY, fade(0, 50)).cloud(18, 12, 1.2).cloud(62, 18, 1).each((x, y) => y >= 46 + Math.sin(x * 0.07) * 4, YELLOW, tufts).each((x, y) => y >= 56 + Math.sin(x * 0.1 + 2) * 2, GREEN, tufts);
+      for (const [x, y, r] of [[18, 36, 11], [42, 26, 13], [64, 40, 11], [30, 58, 8], [54, 62, 8]]) {
+        b.line(x, y, x + 2, 79, 1.1, GREEN, () => -0.8).oval(x - r * 0.45, y - 1, r * 0.72, r * 0.78, RED, ball(x - r * 0.5, y - 3, r)).oval(x + r * 0.45, y - 1, r * 0.72, r * 0.78, RED, ball(x + r * 0.4, y - 3, r)).oval(x, y + r * 0.35, r * 0.85, r * 0.6, RED, ball(x, y - 1, r)).oval(x, y, r * 0.3, r * 0.28, MIDNIGHT).oval(x, y, r * 0.12, r * 0.12, YELLOW);
+      }
+      for (const [x, y] of [[8, 62], [74, 64], [42, 70], [16, 74], [68, 75]]) b.oval(x, y, 2.6, 2.6, BLUE).oval(x, y, 0.9, 0.9, CREAM);
+      return b;
+    } },
+    { name: 'Giraffe', slots: 7, columns: 5, mix: 9, seed: 1, hidden: 0.15, roped: 0.08, order: 'a37aa3a7a4a4a3a4a7aa4a3aaaaaaa3aaaaa7a38ca3', mood: 'motes', sky: ['#40304e', '#c07a45'], paint: () => {
+      const hide = (x, y) => Math.sin(x * 0.75 + Math.sin(y * 0.5) * 1.5) + Math.sin(y * 0.62 + Math.cos(x * 0.45) * 1.4) > 0.25;
+      const neck = (x, y) => y >= 26 && Math.abs(x - 34 + (y - 26) * 0.2) <= 8 + (y - 26) * 0.16;
+      const b = board(SKY, fade(0, 80)).oval(66, 62, 15, 11, GREEN, (x, y) => Math.sin(x * 0.9) * Math.sin(y) * 0.7).oval(74, 54, 10, 8, GREEN, (x, y) => Math.sin(x * 0.9) * Math.sin(y) * 0.7).rect(64, 70, 67, 79, BROWN)
+        .each(neck, YELLOW, (x, y) => 0.6 - (x - 28) / 20).each((x, y) => neck(x, y) && hide(x, y), BROWN);
+      for (const x of [31, 43]) b.line(x, 14, x - 1 + (x > 37 ? 2 : 0), 5, 1.2, YELLOW).oval(x - 1 + (x > 37 ? 2 : 0), 4, 2.3, 2, BROWN);
+      b.shape([[28, 17], [14, 12], [20, 23]], YELLOW).shape([[46, 17], [60, 12], [54, 23]], YELLOW).oval(37, 21, 11.5, 10, YELLOW).oval(40, 33, 9.5, 8, CREAM, ball(38, 30, 9)).oval(36.5, 33, 1.1, 1.5, BROWN, () => -1).oval(44, 33, 1.1, 1.5, BROWN, () => -1).line(37, 37.5, 44, 37.5, 0.6, BROWN);
+      for (const x of [31, 45]) b.oval(x, 20, 2.8, 3.2, MIDNIGHT).oval(x - 0.7, 19, 0.9, 1, CREAM);
+      return b.line(44, 38, 56, 42, 0.8, GREEN).oval(57, 42, 4, 2.4, GREEN).oval(52, 45, 3.4, 2, GREEN);
+    } },
+    { name: 'Treehouse', slots: 8, columns: 5, mix: 9, seed: 3, hidden: 0.1, ice: [[3, 3, 16, 16, 12]], order: '4466946476667666684642674686464644341546421', mood: 'fireflies', sky: ['#14284a', '#4a6b50'], paint: () => {
+      const leafy = (x, y) => Math.sin(x * 0.8 + y * 0.3) * Math.sin(y * 0.9) * 0.8, b = board(PURPLE, fade(0, 70, -0.7, 0.8)).oval(68, 11, 6.5, 6.5, CREAM).each(lawn(70), GREEN, tufts);
+      b.shape([[33, 79], [36, 50], [45, 50], [49, 79]], BROWN, x => Math.sin(x * 1.3) * 0.7).line(40, 56, 64, 34, 3, BROWN).line(38, 56, 16, 36, 3, BROWN);
+      for (const [x, y, r] of [[16, 30, 13], [64, 30, 13], [28, 17, 14], [52, 17, 14], [40, 12, 12]]) b.oval(x, y, r, r * 0.85, GREEN, leafy);
+      b.rect(22, 50, 58, 53, BROWN, () => 0.5).rect(26, 31, 54, 50, ORANGE, (x) => (x % 5 === 0 ? -0.8 : 0.3)).shape([[40, 15], [60, 32], [20, 32]], RED, (x, y) => (y % 4 === 0 ? -0.8 : 0.3)).rect(30, 36, 37, 43, YELLOW, (x, y) => (x === 33 || y === 39 ? -1 : 0.8)).rect(43, 36, 50, 50, BLUE, x => (x % 4 ? 0.2 : -0.6)).oval(48.5, 43, 0.8, 0.8, YELLOW);
+      for (const x of [51, 57]) b.line(x, 53, x + 1, 73, 0.6, CREAM); for (let y = 56; y < 73; y += 4) b.rect(51, y, 58, y, CREAM);
+      return b.line(18, 42, 18, 58, 0.5, CREAM).line(12, 42, 12, 58, 0.5, CREAM).rect(10, 58, 20, 60, RED).oval(8, 74, 3, 2, PINK).oval(70, 74, 3, 2, PINK);
+    } },
+    { name: 'Big wheel', slots: 10, columns: 5, mix: 6, seed: 4, mood: 'lanterns', sky: ['#141238', '#6b3a66'], paint: () => {
+      const b = board(MIDNIGHT, fade(0, 72, -0.7, 0.9)), cx = 40, cy = 34;
+      for (const [x, y] of [[5, 6], [12, 20], [72, 5], [76, 24], [6, 46], [74, 48]]) b.each((p, q) => Math.abs(p - x) + Math.abs(q - y) <= 1.6, CREAM, () => 1);
+      b.line(cx, cy, 24, 72, 1.6, TEAL).line(cx, cy, 56, 72, 1.6, TEAL).each((x, y) => Math.abs(Math.hypot(x - cx, y - cy) - 26) < 1.6, YELLOW, (x, y) => ((x + y) % 4 < 2 ? 1 : -0.3)).each((x, y) => Math.abs(Math.hypot(x - cx, y - cy) - 18) < 0.8, RED);
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2, x = cx + Math.cos(a) * 26, y = cy + Math.sin(a) * 26, c = [RED, TEAL][i % 2]; b.line(cx, cy, x, y, 0.6, CREAM).each((p, q) => Math.hypot(p - x, q - y - 2) <= 5.2 && q >= y + 1, c, ball(x, y + 2, 5)).each((p, q) => Math.abs(q - y + 2.4) < 1.5 && Math.abs(p - x) < 4.6 - Math.abs(q - y + 2) * 0.8, c).rect(Math.round(x - 4), Math.round(y - 1), Math.round(x - 4), Math.round(y + 1), CREAM).rect(Math.round(x + 4), Math.round(y - 1), Math.round(x + 4), Math.round(y + 1), CREAM); }
+      b.oval(cx, cy, 4, 4, RED).oval(cx, cy, 1.6, 1.6, YELLOW).each((x, y) => y >= 71, PURPLE, tufts);
+      for (const [x, c] of [[1, RED], [62, TEAL]]) b.each((p, q) => p >= x && p <= x + 16 && q >= 64 && q <= 78, CREAM, (p) => 0.3).each((p, q) => q >= 57 && q <= 65 && p >= x - 1 + Math.abs(q - 65) * 0.9 && p <= x + 17 - Math.abs(q - 65) * 0.9, c, p => (p % 4 < 2 ? 0.8 : -0.6)).rect(x + 6, 68, x + 10, 78, c);
+      return b;
+    } },
+    { name: 'Hippo bath', slots: 8, columns: 5, mix: 16, seed: 4, hidden: 0.15, mood: 'bubbles', sky: ['#24395a', '#7a6a8c'], paint: () => {
+      const tile = (x, y) => (x % 10 === 0 || y % 10 === 0 ? -0.8 : 0.5), b = board(SKY, tile).rect(0, 66, 79, 79, TEAL, (x, y) => ((x >> 3) + (y >> 2)) % 2 ? 0.5 : -0.4);
+      b.oval(24, 14, 4.6, 5, PURPLE).oval(50, 14, 4.6, 5, PURPLE).oval(24, 14.6, 2.2, 2.6, PINK).oval(50, 14.6, 2.2, 2.6, PINK).oval(37, 24, 17, 13, PURPLE, ball(33, 18, 16)).oval(37, 37, 21, 11, PURPLE, ball(33, 30, 18)).oval(29, 33, 2.4, 1.7, MIDNIGHT).oval(45, 33, 2.4, 1.7, MIDNIGHT).line(26, 41, 48, 41, 0.7, MIDNIGHT).rect(30, 42, 33, 44, CREAM).rect(41, 42, 44, 44, CREAM);
+      for (const x of [30, 44]) b.oval(x, 20, 3, 3.2, CREAM).oval(x, 20.5, 1.5, 1.8, MIDNIGHT, () => -1);
+      b.each((x, y) => y >= 48 && y <= 70 && x >= 5 + (y - 48) * 0.35 && x <= 72 - (y - 48) * 0.35, CREAM, fade(48, 70, 0.8, -0.6)).rect(3, 46, 74, 49, CREAM, () => 1).oval(16, 71, 4, 4, YELLOW).oval(61, 71, 4, 4, YELLOW);
+      for (const [x, y, r] of [[10, 45, 5], [18, 43, 5.5], [56, 44, 5.5], [64, 43, 6], [71, 46, 4.5], [70, 28, 3.4], [8, 28, 2.8], [66, 12, 2.4]]) b.oval(x, y, r, r, PINK, ball(x, y, r)).oval(x - r * 0.35, y - r * 0.35, r * 0.25, r * 0.25, CREAM);
+      return b.oval(37, 7, 5, 3.4, YELLOW).oval(41, 4, 2.8, 2.6, YELLOW).shape([[43, 3.5], [47, 5], [43, 6]], ORANGE);
+    } },
+    { name: 'Koi pond', fine: true, slots: 10, columns: 5, mix: 6, seed: 1, mood: 'petals', sky: ['#0b2f3a', '#2f7a74'], paint: () => {
+      const b = board(TEAL, (x, y) => Math.sin(Math.hypot(x - 30, y - 90) * 0.35) * 0.35 + Math.sin(Math.hypot(x - 100, y - 20) * 0.3) * 0.3 - 0.1, 120);
+      const koi = (x, y, a, k, base, spots) => {
+        const p = Math.cos(a), q = Math.sin(a), at = (m, n) => [((m - x) * p + (n - y) * q) / k, (-(m - x) * q + (n - y) * p) / k], bend = u => Math.sin(u * 0.07) * 4, half = u => (u > 20 || u < -24 ? -1 : 8 * Math.sqrt(Math.max(0, 1 - ((u - 6) / (u > 6 ? 14 : 31)) ** 2)));
+        b.each((m, n) => { const [u, v] = at(m, n), w = v - bend(u); return u < -20 && u > -38 && Math.abs(w) < (-20 - u) * 0.55 + 1.5 && Math.abs(w) > (-29 - u) * 0.7; }, base, (m, n) => { const [u, v] = at(m, n); return Math.sin(v * 2) * 0.6; })
+          .each((m, n) => { const [u, v] = at(m, n), w = Math.abs(v - bend(u)); return u > 0 && u < 10 && w > 5 && w < 5 + (10 - u) * 1.3; }, base, () => -0.3)
+          .each((m, n) => { const [u, v] = at(m, n); return Math.abs(v - bend(u)) <= half(u); }, base, (m, n) => { const [u, v] = at(m, n); return 0.7 - Math.abs(v - bend(u) + 2) * 0.16 + (Math.round(u) % 4 === 0 ? -0.35 : 0); });
+        for (const [u0, v0, r, c] of spots) b.each((m, n) => { const [u, v] = at(m, n); return Math.abs(v - bend(u)) <= half(u) && Math.hypot(u - u0, (v - bend(u) - v0) * 1.2) < r; }, c, (m, n) => 0.3);
+        for (const s of [-4, 4]) b.each((m, n) => { const [u, v] = at(m, n); return Math.hypot(u - 15, v - bend(u) - s) < 1.3; }, MIDNIGHT, () => -1);
+      };
+      for (const [x, y, r] of [[18, 18, 15], [104, 100, 15], [100, 12, 10], [14, 104, 10], [84, 112, 9]]) b.each((m, n) => Math.hypot(m - x, n - y) <= r && !(Math.abs(Math.atan2(n - y, m - x) - 0.6) < 0.22), GREEN, (m, n) => (Math.round(Math.atan2(n - y, m - x) * 10) % 4 === 0 ? -0.8 : 0.35));
+      koi(56, 36, 0.35, 1.25, CREAM, [[12, 0, 6, ORANGE], [-3, 2, 7, ORANGE], [-18, 0, 5, ORANGE]]); koi(74, 78, 3.5, 1.2, ORANGE, [[3, 1, 7, CREAM]]); koi(32, 76, -1.1, 0.95, CREAM, [[6, 0, 6, MIDNIGHT], [-10, 0, 6, MIDNIGHT]]);
+      for (const [x, y, k] of [[22, 15, 1], [106, 96, 1.1]]) { for (let i = 0; i < 9; i++) { const a = i * 0.698; b.oval(x + Math.cos(a) * 6 * k, y + Math.sin(a) * 5 * k, 3.4 * k, 3 * k, PINK, () => 0.6 - i % 2 * 0.8); } b.oval(x, y, 3.4 * k, 3 * k, CREAM).oval(x, y, 1.6 * k, 1.5 * k, ORANGE); }
+      for (const [x, y] of [[50, 108], [92, 50], [8, 56], [62, 8], [112, 70]]) b.oval(x, y, 2.6, 1.6, PINK, () => 0.8);
+      return b;
+    } },
+    { name: 'Lavender field', fine: true, slots: 11, columns: 6, mix: 6, seed: 1, hidden: 0.04, mood: 'butterflies', sky: ['#3a2f66', '#c07a7a'], paint: () => {
+      const b = board(ORANGE, fade(0, 46, -0.5, 1), 120).each((x, y) => y < 18 + Math.sin(x * 0.06) * 5, PINK, fade(0, 20, -0.6, 0.6)).oval(30, 32, 10, 10, YELLOW, () => 0.9);
+      b.each((x, y) => y >= 40 + Math.sin(x * 0.05 + 1) * 6, PURPLE, fade(34, 54, 0.6, -0.4)).each((x, y) => y >= 48 + Math.sin(x * 0.07 + 3) * 3, GREEN, tufts);
+      const row = (x, y) => (x - 64) / (y - 40) * 5.2; // rows run to a point on the horizon
+      b.each((x, y) => y >= 56, GREEN, (x, y) => -0.5 + Math.sin(x * y) * 0.3).each((x, y) => y >= 56 && Math.abs(row(x, y) - Math.round(row(x, y))) < 0.34, PURPLE, (x, y) => 0.9 - Math.abs(row(x, y) - Math.round(row(x, y)) + 0.1) * 4 + Math.sin(x * 1.7 + y * 2.9) * 0.45);
+      b.rect(76, 38, 104, 56, CREAM, (x, y) => (x > 94 ? -0.5 : 0.5)).shape([[72, 39], [79, 28], [101, 28], [108, 39]], RED, (x, y) => (y % 3 === 0 ? -0.7 : 0.3)).rect(95, 23, 98, 29, BROWN).rect(81, 43, 85, 48, BROWN).rect(96, 43, 100, 48, BROWN).rect(88, 46, 92, 56, BROWN);
+      for (const [x, h] of [[66, 34], [71, 26], [112, 32]]) b.each((p, q) => q >= 57 - h && q <= 57 && Math.abs(p - x) <= 3.6 * Math.sin(Math.min(1, (q - 57 + h) / h * 1.1) * 2.6), GREEN, (p, q) => (p < x ? 0.3 : -0.7));
+      for (const [x, y, k] of [[18, 92, 1], [44, 76, 0.7], [98, 86, 0.9]]) b.oval(x - 3 * k, y - 2 * k, 3.4 * k, 3 * k, YELLOW).oval(x + 3 * k, y - 2 * k, 3.4 * k, 3 * k, YELLOW).oval(x - 2 * k, y + 2 * k, 2.2 * k, 2 * k, ORANGE).oval(x + 2 * k, y + 2 * k, 2.2 * k, 2 * k, ORANGE).line(x, y - 3 * k, x, y + 3 * k, 0.8, BROWN);
+      return b;
+    } },
+    { name: 'Lantern river', fine: true, slots: 10, columns: 5, mix: 16, seed: 3, hidden: 0.06, locked: 0.05, mood: 'lanterns', sky: ['#0b1030', '#5a2f55'], paint: () => {
+      const b = board(MIDNIGHT, fade(0, 72, -0.8, 0.8), 120).shape([[-1, 74], [-1, 54], [22, 38], [44, 62], [66, 46], [92, 66], [121, 48], [121, 74]], PURPLE, fade(38, 74, 0.6, -0.5)).each((x, y) => y >= 72, BLUE, waves);
+      for (const [x, y] of [[8, 12], [30, 6], [54, 20], [78, 5], [112, 16], [40, 34], [96, 36], [6, 34]]) b.oval(x, y, 0.9, 0.9, CREAM, () => 1);
+      const lamp = (x, y, k, c) => b.each((p, q) => Math.abs(q - y) <= 8 * k && Math.abs(p - x) <= (6.5 - Math.abs(q - y + 2 * k) / k * 0.22) * k, c, (p, q) => 1 - Math.abs(p - x) / (5 * k) + (q - y) / (14 * k)).oval(x, y - 7.6 * k, 5 * k, 2 * k, c, () => 0.2).oval(x, y + 5 * k, 2.2 * k, 3 * k, YELLOW, () => 1);
+      lamp(24, 24, 1.3, ORANGE); lamp(64, 16, 1.05, RED); lamp(94, 20, 1.4, ORANGE); lamp(46, 42, 0.85, RED); lamp(78, 38, 0.7, ORANGE); lamp(108, 42, 0.8, RED); lamp(10, 48, 0.65, RED);
+      for (const [x, y, k] of [[22, 84, 1], [60, 80, 0.7], [96, 88, 1.1], [44, 100, 1.2], [78, 108, 1.1], [12, 110, 0.9]]) { b.each((p, q) => q > y + 3 * k && q < y + 14 * k && Math.abs(p - x - Math.sin(q * 1.1) * 1.5) < 5 * k * (1 - (q - y) / (16 * k)) && q % 3, YELLOW, () => -0.3); for (let i = -2; i <= 2; i++) b.shape([[x + i * 3.6 * k - 2.6 * k, y + 3 * k], [x + i * 4.4 * k, y - (5 - Math.abs(i)) * k], [x + i * 3.6 * k + 2.6 * k, y + 3 * k]], PINK, () => 0.5 - Math.abs(i) * 0.4); b.oval(x, y - 2 * k, 1.6 * k, 2.6 * k, YELLOW, () => 1); }
+      b.each((x, y) => Math.abs(y - 68 + 12 * Math.sin(Math.max(0, Math.min(1, (x - 30) / 60)) * Math.PI)) < 1.8 && x > 26 && x < 94, RED, () => 0.4); for (let x = 34; x < 92; x += 8) b.rect(x, Math.round(61 - 12 * Math.sin((x - 30) / 60 * Math.PI)), x + 1, Math.round(68 - 12 * Math.sin((x - 30) / 60 * Math.PI)), RED);
+      return b.each((x, y) => Math.abs(y - 61 + 12 * Math.sin(Math.max(0, Math.min(1, (x - 30) / 60)) * Math.PI)) < 0.9 && x > 30 && x < 90, RED);
+    } },
+    { name: 'Hummingbird', fine: true, slots: 10, columns: 5, mix: 16, seed: 4, hidden: 0.06, roped: 0.05, mood: 'butterflies', sky: ['#133c3c', '#6a9a5a'], paint: () => {
+      const b = board(SKY, (x, y) => fade(0, 120, -0.6, 0.9)(x, y) + Math.sin(x * 0.1) * Math.sin(y * 0.08) * 0.2, 120);
+      const leaf = (x, y, a, len, w, c, l = 0) => { const p = Math.cos(a), q = Math.sin(a); b.each((m, n) => { const u = (m - x) * p + (n - y) * q, v = -(m - x) * q + (n - y) * p; return u > 0 && u < len && Math.abs(v) < Math.sin(u / len * Math.PI) * w; }, c, (m, n) => { const u = (m - x) * p + (n - y) * q, v = -(m - x) * q + (n - y) * p; return Math.abs(v) < 0.8 ? -0.8 : l + 0.3 + Math.sin((u - Math.abs(v)) * 0.8) * 0.4; }); };
+      b.line(116, 0, 104, 120, 1.8, BROWN); for (const [x, y, a] of [[112, 22, 2.6], [110, 50, 0.4], [108, 66, 2.9], [106, 98, 2.7], [106, 108, -0.5], [114, 8, 0.6]]) leaf(x, y, a, 30, 7, GREEN);
+      for (const [x, y] of [[92, 36], [88, 84]]) { b.line(x + 6, y, 110, y - 10, 1, GREEN).shape([[x + 8, y - 3], [x - 8, y - 11], [x - 12, y], [x - 8, y + 11], [x + 8, y + 3]], RED, (p, q) => 0.6 - Math.abs(q - y) / 8 + (p - x) / 30).oval(x - 9, y, 3.6, 10.6, PINK).oval(x - 9, y, 1.8, 7, RED, () => -0.9).line(x - 9, y, x - 16, y + 1, 0.8, YELLOW); }
+      for (const [a, l] of [[-2.25, 46], [-2.0, 50], [-1.75, 48], [-1.5, 42]]) leaf(46, 52, a, l, 6.5, PURPLE, -0.1); // the raised wing
+      for (const [a, l] of [[2.2, 34], [2.42, 36], [2.64, 32]]) leaf(34, 72, a, l, 4.6, BLUE); // tail
+      b.each((m, n) => { const u = (m - 42) * 0.77 - (n - 60) * 0.64, v = (m - 42) * 0.64 + (n - 60) * 0.77; return (u / 23) ** 2 + (v / 11.5) ** 2 <= 1; }, TEAL, (m, n) => ball(38, 54, 18)(m, n) + ((m + n * 2) % 5 < 2 ? -0.35 : 0.2));
+      b.each((m, n) => { const u = (m - 46) * 0.77 - (n - 65) * 0.64, v = (m - 46) * 0.64 + (n - 65) * 0.77; return (u / 18) ** 2 + (v / 7) ** 2 <= 1; }, CREAM).oval(61, 41, 10, 9, TEAL).oval(63, 47, 7, 5, PINK, (x, y) => ((x + y) % 3 ? 0.5 : -0.5)).line(69, 39, 84, 36, 1, MIDNIGHT).oval(64, 38, 2.2, 2.2, MIDNIGHT, () => -1).oval(63.4, 37.4, 0.8, 0.8, CREAM);
+      for (const [a, l] of [[-0.2 - 2.6, 34], [-2.55, 38]]) leaf(44, 58, a, l, 5.5, BLUE, 0.2);
+      for (const [x, y, c] of [[12, 104, YELLOW], [30, 112, PINK], [50, 106, YELLOW], [70, 114, PINK]]) { b.line(x, y, x, 120, 0.9, GREEN); for (let i = 0; i < 6; i++) b.oval(x + Math.cos(i * 1.047) * 4, y + Math.sin(i * 1.047) * 4, 2.8, 2.8, c); b.oval(x, y, 2, 2, ORANGE); }
+      return b;
+    } },
+    { name: 'Desert night', fine: true, slots: 10, columns: 5, mix: 16, seed: 2, hidden: 0.08, mood: 'stars', sky: ['#0d1234', '#8a4a3a'], paint: () => {
+      const b = board(MIDNIGHT, fade(0, 70, -0.8, 0.9), 120).each((x, y) => y > 46 + Math.sin(x * 0.05) * 5, PURPLE, fade(44, 74, -0.5, 0.8)).oval(92, 22, 12, 12, CREAM).oval(97, 19, 10.5, 10.5, MIDNIGHT, fade(0, 70, -0.8, 0.9));
+      for (const [x, y] of [[8, 10], [20, 26], [34, 8], [48, 20], [60, 6], [72, 30], [112, 44], [108, 6], [12, 42], [40, 36]]) b.each((p, q) => Math.abs(p - x) + Math.abs(q - y) <= 1.6, CREAM, () => 1);
+      const brick = (x, y) => (y % 4 === 0 || (x + (y >> 2) * 3) % 7 === 0 ? -0.35 : 0.15);
+      for (const [x, y, r] of [[36, 32, 44], [80, 48, 28], [104, 56, 20]]) b.shape([[x, y], [x + r, y + r + 2], [x - r, y + r + 2]], ORANGE, (p, q) => brick(p, q) + 0.5).shape([[x, y], [x + r, y + r + 2], [x + r * 0.25, y + r + 2]], BROWN, brick);
+      b.each((x, y) => y >= 74 + Math.sin(x * 0.06) * 4, YELLOW, (x, y) => Math.sin(y * 0.9 + Math.sin(x * 0.12) * 3) * 0.45 + 0.1).each((x, y) => y >= 92 + Math.sin(x * 0.05 + 2) * 6, ORANGE, (x, y) => Math.sin(y * 0.8 + Math.sin(x * 0.1) * 3) * 0.5);
+      const camel = (x, y, k, c) => { b.oval(x, y, 10 * k, 5.4 * k, BROWN).oval(x - 1 * k, y - 6 * k, 4.4 * k, 4.4 * k, BROWN).line(x + 9 * k, y, x + 14 * k, y - 9 * k, 1.9 * k, BROWN).oval(x + 16 * k, y - 10 * k, 3.6 * k, 2.1 * k, BROWN).line(x - 9 * k, y - 1, x - 11 * k, y + 5 * k, 0.6, BROWN); for (const d of [-7, -4, 4, 7]) b.line(x + d * k, y + 2 * k, x + d * k, y + 15 * k, 1.1 * k, BROWN); b.rect(Math.round(x - 5 * k), Math.round(y - 5 * k), Math.round(x + 4 * k), Math.round(y + 2 * k), c, (p) => (p % 3 ? 0.4 : -0.7)); };
+      camel(28, 82, 1, RED); camel(60, 84, 1, TEAL); camel(92, 81, 1, RED);
+      b.oval(96, 114, 17, 4.6, TEAL, waves).line(74, 114, 77, 104, 1.5, BROWN).line(77, 104, 76, 106, 1.5, BROWN).line(18, 116, 14, 104, 1.5, BROWN); for (const a of [-2.9, -2.3, -1.6, -0.9, -0.3]) for (const x of [14, 77]) b.line(x, 105, x + Math.cos(a) * 11, 105 + Math.sin(a) * 4 + 1.5, 1.3, GREEN);
+      return b;
+    } },
+    { name: 'Waterfall', fine: true, slots: 11, columns: 5, mix: 9, seed: 3, hidden: 0.06, ice: [[4, 4, 20, 16, 10]], mood: 'butterflies', sky: ['#123a4a', '#5f9a7a'], paint: () => {
+      const rock = (x, y) => Math.sin(x * 0.5 + Math.sin(y * 0.3) * 2) * 0.45 + (y % 11 < 2 ? -0.5 : 0.1), b = board(SKY, fade(0, 50), 120).cloud(24, 12, 1.5).cloud(98, 10, 1.3);
+      b.shape([[-1, 120], [-1, 26], [14, 20], [34, 30], [46, 28], [48, 120]], BROWN, rock).shape([[72, 120], [74, 28], [88, 30], [104, 18], [121, 24], [121, 120]], BROWN, rock);
+      b.each((x, y) => y >= 28 && y <= 92 && x >= 44 - Math.sin(y * 0.1) * 2 && x <= 76 + Math.sin(y * 0.13) * 2, BLUE, (x) => Math.sin(x * 1.1) * 0.6 + 0.2).each((x, y) => y >= 28 && y <= 92 && x >= 45 && x <= 75 && Math.sin(x * 0.62 + Math.sin(y * 0.05)) > 0.55, CREAM, (x, y) => Math.sin(y * 0.7 + x) * 0.5 + 0.4);
+      b.each((x, y) => y <= 34 + Math.sin(x * 0.45) * 3 && ((x < 46 && y >= 24 + Math.sin(x * 0.16) * 4) || (x > 74 && y >= 22 + Math.sin(x * 0.16) * 4)), GREEN, (x, y) => Math.sin(x * 0.9) * Math.sin(y * 1.1) * 0.8);
+      for (const [x, y, r] of [[8, 54, 9], [30, 62, 8], [92, 52, 9], [113, 66, 9], [14, 84, 9], [104, 88, 9], [34, 88, 6], [84, 78, 6]]) b.oval(x, y, r, r * 0.6, GREEN, (p, q) => Math.sin(p * 0.9) * Math.sin(q * 1.1) * 0.8);
+      for (let i = 0; i < 9; i++) b.oval(42 + i * 4.5, 92 + Math.sin(i * 2) * 1.5, 4.4, 3.8, CREAM); b.each((x, y) => y >= 94 + Math.sin(x * 0.2), TEAL, waves).each((x, y) => y >= 94 && Math.abs(x - 60) < 28 - (y - 94) * 0.8 && (y + (x >> 3)) % 5 === 0, CREAM);
+      ['RED', 'ORANGE', 'YELLOW', 'PURPLE'].forEach((n, i) => { const c = [RED, ORANGE, YELLOW, PURPLE][i]; b.each((x, y) => y < 90 && Math.abs(Math.hypot(x - 60, y - 100) - 46 + i * 2.6) < 1.3, c, () => 0.6); });
+      for (const [x, y, c] of [[10, 108, PINK], [20, 114, PINK], [104, 110, PINK], [114, 104, PINK], [94, 116, PINK]]) b.oval(x, y + 2, 7, 3.4, GREEN).oval(x, y, 3.8, 3, c).oval(x, y - 0.6, 1.5, 1.3, YELLOW);
+      return b;
+    } },
   ];
 
   // The order they are played in, easiest first: [position in defs, seconds a careful player takes at Normal speed].
@@ -508,9 +714,15 @@
     [9, 282], [46, 357], [18, 358], [42, 255], [44, 236], [8, 258],
     [20, 446], [34, 223], [39, 256], [41, 272], [36, 464], [43, 250],
     [40, 377], [16, 213], [45, 399], [35, 188], [25, 221], [11, 231],
+    // The second trail, added 2 January 2027 (95% for Giraffe, 32% for Treehouse).
+    [62, 175], [54, 181], [48, 121], [49, 159], [50, 133], [69, 534],
+    [59, 167], [52, 244], [55, 202], [58, 162], [51, 191], [67, 405],
+    [70, 311], [53, 132], [68, 390], [57, 159], [65, 209], [61, 265],
+    [56, 258], [71, 441], [60, 203], [64, 168], [66, 330], [63, 366],
   ];
   // For timed play: twice the careful player's time at the start, shrinking to one and a half times by the end.
-  const limit = i => { const k = path.findIndex(p => p[0] === i); return Math.ceil(path[k][1] * (2 - 0.5 * k / (path.length - 1)) / 15) * 15; };
+  const FIRST = 48, trails = [path.slice(0, FIRST), path.slice(FIRST)]; // the newer pictures open separately from the first 48
+  const limit = i => { const t = trails.find(t => t.some(p => p[0] === i)), k = t.findIndex(p => p[0] === i); return Math.ceil(t[k][1] * (2 - 0.5 * k / (t.length - 1)) / 15) * 15; };
 
   function random(seed) { // small repeatable random number generator
     let a = seed >>> 0;
@@ -561,6 +773,6 @@
     return { name: def.name, slots: def.slots, grid, columns, ice };
   }
 
-  const api = { defs, path: path.map(p => p[0]), limit, build, random };
+  const api = { defs, path: path.map(p => p[0]), trails: trails.map(t => t.map(p => p[0])), limit, build, random };
   if (typeof module !== 'undefined') module.exports = api; else root.Levels = api;
 })(this);

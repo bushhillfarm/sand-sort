@@ -141,6 +141,6 @@
     return true;
   }
 
-  const api = { RUN, R, BEND, LOOP, HOP, FROZEN, colourOf, free, going, create, clone, slotPos, locked, canRelease, release, step };
+  const api = { RUN, R, BEND, LOOP, SPEED, HOP, FROZEN, colourOf, free, going, create, clone, slotPos, locked, canRelease, release, step };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);
